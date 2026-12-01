@@ -2,10 +2,10 @@
   "skill": "behaviors",
   "documentation": "https://docs.transluce.ai/behaviors",
   "packages": {
-    "fxtr": "0.3.0a1",
-    "behaviors": "0.0.1a8"
+    "fxtr": "0.3.0a3",
+    "behaviors": "0.0.1a9"
   },
-  "revision": "3ce87294d6d5bb74a6c0f32bb47e9fb95e3a509d",
+  "revision": "d2a177b1aebebe6c9c7767853f7ace91f252c360",
   "modified": false,
-  "content_sha256": "5cf52b04a1b1b0d1357d5c45b1596dfa9d41be5f9352e468ac40a0d23531809c"
+  "content_sha256": "10af6c5b62881156d2ddabec57b1d598e7c544bd88f5bd3e4f7a8019f44a9950"
 }

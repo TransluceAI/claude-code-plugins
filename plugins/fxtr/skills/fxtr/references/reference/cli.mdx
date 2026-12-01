@@ -50,13 +50,75 @@ describes each command's options.
 </ResponseField>
 
 <ResponseField name="fxtr jobs list">
-  List every job, newest first. `--limit N` lists only the newest N. Each line starts with the
-  job's id.
+  List every job, newest first. `--limit N` lists only the newest N, and `--workflow NAME` only
+  the jobs of that root workflow. Each line starts with the job's id. `--json` prints the jobs as
+  one JSON object instead, each with its id, workflow, root, creation time, and state.
 </ResponseField>
 
 <ResponseField name="fxtr jobs status JOB">
   Show where a job is, and why it stopped. A job's cache conflicts are shown grouped into
   patterns, with the commands that resolve them.
+</ResponseField>
+
+The commands below read a job's steps, outputs, and stored entities, and make links that open
+the viewer at what they read. Each prints one JSON object. They read the project's database
+through the viewer's own reads, so they need the `debug-web` extra. They name a step by its path
+from the root workflow (`STEP_PATH`, such as `/judge` or `/outer/judge`), and an invocation by
+`--key DIM=VALUE`, once for each dimension of the step and of the mapped workflows on the way. A
+`VALUE` is JSON when it parses as JSON, and a string otherwise: `--key prompt=3` is a number,
+and `--key run='"341894"'` is a string. [Asking an agent about a
+job](../guides/asking-an-agent-about-a-job.mdx) shows them in use.
+
+<ResponseField name="fxtr jobs steps JOB [WORKFLOW_PATH]">
+  The steps of one workflow of a job (`/`, the root, by default): each step's path, kind,
+  function, dims, counts by state, and most common failures, and a link to the workflow. For the
+  root workflow, also the job's inputs. Takes `--key` for the mapped workflows on the way.
+</ResponseField>
+
+<ResponseField name="fxtr jobs output JOB STEP_PATH">
+  The values a step returned, one row for each invocation the keys select, each with its keys,
+  its value, and a link. `STEP_PATH` `/` reads the root workflow's return. `--contains NAME=TEXT`
+  keeps the rows whose `NAME` contains `TEXT`: a dimension, or a top-level field of the value
+  written with a dot (`.verdict`), or the whole value when `NAME` is empty. `--offset N` and
+  `--limit N` (25 by default) page the rows.
+</ResponseField>
+
+<ResponseField name="fxtr jobs invocation JOB STEP_PATH">
+  One invocation of a step: its state, its attempt (error and traceback, when and at which commit
+  it ran), its log lines, its request, its output, and a link. Give a `--key` for every dimension.
+</ResponseField>
+
+<ResponseField name="fxtr jobs code JOB STEP_PATH">
+  The source code of a step's function as the job ran it: the file, the lines, the commit, and
+  the code, read from the repository at that commit.
+</ResponseField>
+
+<ResponseField name="fxtr jobs link JOB PANELS">
+  A viewer URL that opens panels of the job, to cite with. `PANELS` is a JSON object, or a list
+  of them that open side by side. [The viewer's
+  URL](../guides/asking-an-agent-about-a-job.mdx#the-viewers-url) describes what a panel shows.
+  Each panel is checked against the job. A panel's `address_in_entity` is checked too, in the one
+  entity the panel shows: an entity by its `cid`, or the entity that a step's `field_path` holds a
+  reference to. The entity's citation format checks it and places it: `citation_format` names
+  one, and without it the format is chosen by the entity's class, `citations` (lines of a
+  transcript or an agent run) first, then a format the project's modules define. A line citation
+  must name lines that exist, with anchors copied from them, or the command fails and says what
+  to fix. An address is refused when the panel shows no one entity, or no format cites the
+  entity, since then nothing can check it. When no viewer is running, the URL names the address
+  the project's viewer used last, or the default one, and the command says so on stderr.
+</ResponseField>
+
+<ResponseField name="fxtr jobs open URL">
+  Show a URL from `fxtr jobs link` in the project's running viewer: its open tabs show the linked
+  workflow and panels, or a new browser tab opens when no tab is open.
+</ResponseField>
+
+<ResponseField name="fxtr entities show CID">
+  A stored entity as JSON, or one field of it with `--field-path` (`.messages[2].content`). With
+  `--as-prompt-text`, the entity as the text a judge reads: a transcript or an agent run with
+  each block and line labelled (`B3L4`, `T0B3L4`), the labels a citation names, after the text
+  that explains the labels. An entity that a project's citation format cites, such as a game,
+  is written by that format, with its own labels. `--job JOB` adds the entity's link.
 </ResponseField>
 
 <ResponseField name="fxtr jobs cancel JOB">
@@ -114,20 +176,6 @@ describes each command's options.
   to the new renderers without a reload. Failed builds keep the last valid bundle, or the
   default renderers when none exists; the viewer shows the error and keeps watching for fixes.
   When the project's viewer is already running, it opens that one and exits.
-</ResponseField>
-
-<ResponseField name="fxtr mcp">
-  Serve MCP tools over stdio that let a coding agent read the project's jobs and cite them with
-  links into the viewer. A coding agent runs it, as the project's `.mcp.json` says: see
-  [Asking an agent about a job](../guides/asking-an-agent-about-a-job.mdx). The links open in the
-  project's running viewer (`fxtr view`).
-</ResponseField>
-
-<ResponseField name="fxtr mcp add">
-  Give the project's coding agent the tools of `fxtr mcp`. The command adds the `fxtr` server to
-  the project's `.mcp.json`, and writes the file when the project has none. A file that names an
-  `fxtr` server already stays as it is. With `--codex`, the command registers the server with
-  Codex instead. Start a new agent session afterwards to get the tools.
 </ResponseField>
 
 <ResponseField name="fxtr views vendor">

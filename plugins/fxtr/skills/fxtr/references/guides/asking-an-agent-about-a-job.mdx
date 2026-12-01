@@ -1,70 +1,22 @@
 ---
 title: "Asking an agent about a job"
-description: "Give a coding agent fxtr's MCP tools, so it can answer questions about your jobs and cite what it read with links into the viewer."
+description: "A coding agent reads your jobs with fxtr's commands, and cites what it read with links into the viewer."
 ---
 
-A coding agent, such as Claude Code, Claude Desktop, or Codex, can answer questions about your
-project's jobs: which runs are interesting, why a step failed, what a model did in a transcript.
-`fxtr mcp` gives the agent tools to read the jobs, and to cite what it read with links that open
-the experiment viewer at the step, invocation, message, or line it cites.
+A coding agent, such as Claude Code or Codex, can answer questions about your project's jobs:
+which runs are interesting, why a step failed, what a model did in a transcript. It reads the
+jobs with fxtr's commands, and cites what it read with links that open the experiment viewer at
+the step, invocation, message, or line it cites.
 
-The tools work on a project on your computer: its database and its viewer.
+The commands work on a project on your computer: its database and its viewer.
 
-## Set up the tools
+## Set up
 
-The agent starts `uv run fxtr mcp` in your project's directory. The project's `.mcp.json` tells
-it to.
+Install the fxtr skill for your agent, as [Installation](../installation.mdx#install-the-agent-skills)
+says. The skill teaches the agent the commands below. There is nothing to add to the project,
+and the agent can read a project from a session started anywhere.
 
-### A new project
-
-`fxtr new` writes `.mcp.json`. There is nothing more to set up.
-
-### A project that has no `.mcp.json`
-
-Run this in the project's directory, and commit the `.mcp.json` it writes:
-
-```bash
-uv run fxtr mcp add
-```
-
-For Codex, run `uv run fxtr mcp add --codex` instead.
-
-Or add the tools by hand, in one of these ways, from the project's directory.
-
-* **Write `.mcp.json`** at the project's root, with this text:
-
-  ```json
-  {
-    "mcpServers": {
-      "fxtr": {
-        "command": "uv",
-        "args": ["run", "fxtr", "mcp"]
-      }
-    }
-  }
-  ```
-
-  Claude Code and the Code tab of Claude Desktop read this file. Commit it, so everyone who
-  clones the project gets the tools.
-
-* **Add the tools to Claude Code** for this project only:
-
-  ```bash
-  claude mcp add fxtr -- uv run fxtr mcp
-  ```
-
-* **Add the tools to Codex:**
-
-  ```bash
-  codex mcp add fxtr -- uv run --directory /path/to/your/project fxtr mcp
-  ```
-
-  Codex does not start the tools in the project's directory, so `--directory` names it.
-
-Then start a new session of the agent in the project. To check that it has the tools, ask it to
-list the project's jobs.
-
-`fxtr mcp` needs fxtr's `debug-web` extra. A project that `fxtr new` made has it.
+The commands need fxtr's `debug-web` extra. A project that `fxtr new` made has it.
 
 ### Start the viewer for links
 
@@ -75,8 +27,8 @@ running:
 uv run fxtr view
 ```
 
-Without a running viewer, the tools still read the jobs, but the agent's links have no address
-to open.
+Without a running viewer, the commands still read the jobs. Their links name the address the
+viewer used last, or the default one, so they open once the viewer starts.
 
 ## Ask questions
 
@@ -88,7 +40,7 @@ Ask in your own words. For example:
   decided what to do."
 
 The agent names a step by its path from the root workflow, such as `/judge` or `/outer/judge`,
-and one invocation of a step by its keys, such as `{"model": "sonnet", "prompt": 3}`. It reads
+and one invocation of a step by its keys, such as `--key model=sonnet --key prompt=3`. It reads
 the job's report first, when the root workflow returns one.
 
 ## Citations
@@ -105,39 +57,38 @@ in a new tab, at what the link cites:
 To cite lines of a transcript, the agent reads the transcript as a judge reads it, with each
 block and line labelled (`B3L4`). A judge's own citations open at the same lines.
 
+An entity of your project's own, such as a game, is cited in your project's own citation format
+when you have one: a `CustomFormat` defined in one of the modules that `[tool.fxtr] modules`
+lists, as for your judges ([Custom formats](../../../behaviors/references/reference/api.mdx#judging)). The agent reads
+the entity with that format's labels, and each citation is checked against the entity before it
+becomes a link: a place that does not exist, or a quote that is not there, is refused. An entity
+that no format cites is linked whole, with the place described in the link's text.
+
 To see something without a new tab, ask the agent to show it to you. The agent then opens the
 panels in the viewer page you have open, pinned beside the panels there. If the page shows
 another job, it switches to that job, and its message offers to go back. With no page open, a
 new tab opens.
 
-## Long answers
+## The commands
 
-When an answer is too long for the agent's context, the tools write it to a file in the
-project's `.fxtr/mcp/` directory, and give the agent the file's path and its start. The agent
-reads or searches the file with its own tools. `.fxtr/` is in the `.gitignore` that `fxtr new`
-writes. Delete `.fxtr/mcp/` at any time; the tools write the files again when they need them.
+The commands read. The only one that changes anything is `fxtr jobs open`, which changes what
+your viewer page shows. They never launch, resume, or cancel a job. Each prints one JSON object.
+[The CLI reference](../reference/cli.mdx#jobs) gives each one's arguments.
 
-## What the tools do
-
-The tools read. The only one that changes anything is `open_in_viewer`, which changes what your
-viewer page shows. They never launch, resume, or cancel a job.
-
-| Tool               | What it does                                                                                |
-| ------------------ | ------------------------------------------------------------------------------------------- |
-| `list_jobs`        | Lists the project's jobs, newest first.                                                     |
-| `list_steps`       | Lists the steps of a job's workflow, with their dims, counts by state, and common failures. |
-| `read_step_output` | Reads the output rows of a step, filtered by keys or by text.                               |
-| `read_invocation`  | Reads one invocation: its state, error, logs, inputs, and output.                           |
-| `read_entity`      | Reads a stored entity as JSON, or as the labelled text a judge reads.                       |
-| `read_step_code`   | Reads a step's function at the commit the job ran.                                          |
-| `make_viewer_link` | Makes a link that opens panels in the viewer.                                               |
-| `open_in_viewer`   | Opens a link's panels in your open viewer page.                                             |
-
-[The CLI reference](../reference/cli.mdx#viewer) describes `fxtr mcp`.
+| Command                | What it does                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| `fxtr jobs list`       | Lists the project's jobs, newest first (`--json` for JSON).                                 |
+| `fxtr jobs steps`      | Lists the steps of a job's workflow, with their dims, counts by state, and common failures. |
+| `fxtr jobs output`     | Reads the values a step returned, filtered by keys or by text.                              |
+| `fxtr jobs invocation` | Reads one invocation: its state, error, logs, inputs, and output.                           |
+| `fxtr jobs code`       | Reads a step's function at the commit the job ran.                                          |
+| `fxtr entities show`   | Reads a stored entity as JSON, or as the labelled text a judge reads.                       |
+| `fxtr jobs link`       | Makes a link that opens panels in the viewer.                                               |
+| `fxtr jobs open`       | Opens a link's panels in your open viewer page.                                             |
 
 ## The viewer's URL
 
-`make_viewer_link` writes viewer links, so you need this only to read a link or to write one by
+`fxtr jobs link` writes viewer links, so you need this only to read a link or to write one by
 hand. The viewer's URL holds the job, the level shown, the slice, and the open panels: the
 viewer's address (the one `fxtr view` printed, also saved in `.fxtr/viewer.json` within the
 project), then `#` and `&`-separated parts.
