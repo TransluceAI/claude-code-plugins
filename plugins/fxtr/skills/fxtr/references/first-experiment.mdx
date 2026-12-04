@@ -201,7 +201,7 @@ class SamplingParamsEntity(DataclassEntity, fxtr_type="local.joke_eval.SamplingP
 ```
 
 You'll also want a **report** that references the experiment's results, so the launcher, and
-later a results view, can find them all from one place. Expand below to see it, and
+later a results overview, can find them all from one place. Expand below to see it, and
 the summary of each model it refers to:
 
 <Accordion title="The other types">
@@ -405,7 +405,7 @@ async def evaluate(
 * `summarize` is mapped over `model` only, so each call receives one model's judgments over the
   remaining dimensions, `[topic, sample]`.
 
-[Arrays and parallel computations](concepts/arrays-and-parallel-computations.mdx) explains
+[Arrays and mapping](concepts/arrays-and-mapping.mdx) explains
 mapping in depth, and [Workflows and steps](concepts/workflows-and-steps.mdx) explains how
 workflows run.
 
@@ -873,12 +873,13 @@ for the joke evaluation:
 ### Show conversations in the viewer
 
 The viewer can show your conversations using the renderers from behaviors. Add
-`fxtr-view-behaviors`, and `shiki`, which it highlights code with, to the dependencies in
-`views/package.json`:
+`fxtr-view-behaviors`, `shiki`, which it highlights code with, and `temml`, which it draws LaTeX
+math with, to the dependencies in `views/package.json`:
 
 ```json views/package.json
 "fxtr-view-behaviors": "link:./vendor/fxtr/packages/fxtr-view-behaviors",
-"shiki": "4.6.0"
+"shiki": "4.6.0",
+"temml": "0.14.0"
 ```
 
 Register its renderers in `views/src/bundle.ts`:
@@ -1037,10 +1038,11 @@ sonnet-5.5: mean score 3.57 (30 of 30 jokes graded)
 [Managing the step cache](concepts/managing-the-step-cache.mdx) explains how each of these
 works, and the ways to resolve a conflict.
 
-### Build a results view
+### Build a results overview
 
-The viewer's default views show every array and entity, but you can customize the view to show a more informative view of the data. With the fxtr skills
-[installed](installation.mdx#install-the-agent-skills), try asking your coding agent for one,
+The viewer's default views show every array and entity. A project can add views of its own that
+present the data better, by writing renderers. With the fxtr skills
+[installed](installation.mdx#install-the-agent-skills), try asking your coding agent for them,
 describing what you want to see. For the example:
 
 ```text
@@ -1049,8 +1051,8 @@ results overview for joke_eval.evaluate that compares the models' mean scores an
 the best and worst jokes for each model.
 ```
 
-[Visualization and custom renderers](concepts/visualization-and-custom-renderers.mdx) explains
-how views work.
+[Custom renderers](concepts/custom-renderers.mdx) explains
+how renderers and views work.
 
 ## Next steps
 
@@ -1069,7 +1071,7 @@ To learn more about the ideas in this guide:
     How projects, steps, workflows, jobs, and arrays fit together.
   </Card>
 
-  <Card title="Arrays and parallel computations" icon="table" href="concepts/arrays-and-parallel-computations.mdx">
+  <Card title="Arrays and mapping" icon="table" href="concepts/arrays-and-mapping.mdx">
     Dimensions, mapping steps over arrays, and replicas.
   </Card>
 

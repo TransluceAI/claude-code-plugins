@@ -1,6 +1,6 @@
 ---
 title: "CLI reference"
-description: "The fxtr command-line interface."
+description: "Every fxtr command, with its options."
 ---
 
 Run `fxtr` from inside a project with `uv run fxtr ...`. Every command works on the project
@@ -39,6 +39,9 @@ describes each command's options.
   `--root` sets the root pathname. `--allow-staged` includes staged changes in the pinned code,
   `--no-verify` skips checking the environment against `uv.lock`, and
   `--overwrite-cache-conflicts` reruns steps in cache conflict and replaces the old results.
+  `--max-concurrency N` runs at most N of the job's steps at once.
+  `--workers N` runs the steps in N worker processes, to use more than one core (see
+  [Parallelism and concurrency](../guides/running-and-viewing-jobs.mdx#parallelism-and-concurrency)).
   When the project's viewer is running, its open tabs switch to the job, or it opens in a new
   tab when none is open; `--no-open` only prints the link.
 </ResponseField>
@@ -46,7 +49,8 @@ describes each command's options.
 <ResponseField name="fxtr resume JOB">
   Run a stopped job's unfinished work in this process until it stops. It reuses the results the
   job already has and retries failed steps. Takes `--allow-staged`, `--no-verify`,
-  `--overwrite-cache-conflicts`, and `--no-open` like `fxtr run`.
+  `--overwrite-cache-conflicts`, `--max-concurrency`, `--workers`, and `--no-open` like
+  `fxtr run`.
 </ResponseField>
 
 <ResponseField name="fxtr jobs list">
@@ -95,8 +99,8 @@ job](../guides/asking-an-agent-about-a-job.mdx) shows them in use.
 
 <ResponseField name="fxtr jobs link JOB PANELS">
   A viewer URL that opens panels of the job, to cite with. `PANELS` is a JSON object, or a list
-  of them that open side by side. [The viewer's
-  URL](../guides/asking-an-agent-about-a-job.mdx#the-viewers-url) describes what a panel shows.
+  of them that open side by side. [The viewer
+  URL](../guides/asking-an-agent-about-a-job.mdx#the-viewer-url) describes what a panel shows.
   Each panel is checked against the job. A panel's `address_in_entity` is checked too, in the one
   entity the panel shows: an entity by its `cid`, or the entity that a step's `field_path` holds a
   reference to. The entity's citation format checks it and places it: `citation_format` names
@@ -192,18 +196,24 @@ job](../guides/asking-an-agent-about-a-job.mdx) shows them in use.
 
 ## Pushing and pulling jobs
 
-See [Pushing and pulling jobs](../guides/pushing-and-pulling-jobs.mdx) for how remotes work.
+See [Sharing jobs with the fxtr hub](../guides/sharing-jobs.mdx) for how remotes work.
 
 <ResponseField name="fxtr remote add NAME [URL]">
   Add a remote named NAME, to `pyproject.toml`, or with `--local` to `fxtr.local.toml` for this
   computer only. A `hub` remote (the default `--kind`) takes the hub's URL, by default
   `https://hub.transluce.org`, and either `--project-id ID`, an existing hub project, or
-  `--create`, which makes a hub project for the checkout's GitHub repository: `--project-name`
-  names it, and `--repository OWNER/NAME` names the repository when
-  the git remote is not on GitHub. In a terminal, `--create` opens the browser to connect this
+  `--create`, which makes a hub project for the checkout's repository. `--project-name`
+  names it. `--repository` accepts a GitHub owner/name or an HTTPS clone URL. Supply the
+  HTTPS URL for another host when your checkout uses SSH. A github.com repository becomes a
+  GitHub project; on a hub without a GitHub App, `--create` makes a git remote's project of its
+  HTTPS clone URL instead, and `--git` does so on any hub. For a private HTTPS remote,
+  `--read-token-stdin` reads one line containing the username and read token as `username:token`,
+  and implies `--git`. In a terminal, `--create` opens the browser to connect this
   computer and to install the hub's GitHub App on the repository, if they are needed, and waits;
   `--no-browser` prints the links instead. If this directory of the repository already has a hub
   project, `--create` asks whether to use it; `--another` makes another project without asking.
+  A read token typed for a new project is not saved with a project that exists: a project admin
+  sets that project's token on its sharing page.
   `--kind oci` takes a registry repository in place of the URL.
   `--git-remote` names the git remote for the jobs' commits (`origin` by default). The first
   remote becomes the default.

@@ -1,6 +1,6 @@
 ---
 title: "Workflows and steps"
-description: "How an experiment is written: workflows describe the structure, steps do the work."
+description: "Workflow and step functions define your experiment's logic."
 ---
 
 In a fxtr project you launch **jobs**, and each job executes one **workflow**. A workflow
@@ -47,7 +47,7 @@ so that previously computed results can be re-used.
 A workflow is an async Python function decorated with `@workflow`. It receives a context and a set
 of named inputs, and it returns a result. Its inputs and result are **arrays**, collections of
 values indexed by named dimensions, which
-[Arrays and parallel computations](arrays-and-parallel-computations.mdx) covers in
+[Arrays and mapping](arrays-and-mapping.mdx) covers in
 depth. Inside the workflow you mostly do not touch the arrays' data. You work with
 **handles** to them, and you pass those handles between the operations you schedule.
 
@@ -143,7 +143,7 @@ You can also ask a handle for its data, with `await handle.observe()` for the wh
 is how a workflow makes a data-dependent decision (see
 [Data-dependent control flow](#data-dependent-control-flow)).
 Mapping a step over a handle's dimensions, and the other ways of combining handles, are covered in
-[Arrays and parallel computations](arrays-and-parallel-computations.mdx#mapping-logic-over-arrays).
+[Arrays and mapping](arrays-and-mapping.mdx#mapping-logic-over-arrays).
 
 ## Steps
 
@@ -359,7 +359,7 @@ a static graph could not express.
   Observe a result only to decide what to schedule next. If you observe an array, transform it in
   Python, and add the transformed array back as a source array, the viewer loses the edge between
   the two, and the transformation is not cached. Put the transformation in a step or a
-  [query](arrays-and-parallel-computations.mdx#querying-filtering-and-aggregating-arrays)
+  [query](arrays-and-mapping.mdx#querying-filtering-and-aggregating-arrays)
   that takes the original handle instead.
 </Tip>
 
@@ -391,7 +391,7 @@ Concretely, inside steps and workflows:
 The recommended pattern for local data is to read it in the launcher, convert it to a typed
 array, and pass it in as an input of the root workflow. For a dataset you curate over time, store
 it in the database as a **project array** and launch jobs against snapshots of it. Both are
-described under [Creating arrays](arrays-and-parallel-computations.mdx#creating-arrays).
+described under [Creating arrays](arrays-and-mapping.mdx#creating-arrays).
 Either way, the data ends up in the job's record, every step that uses it has a fingerprint that
 reflects its contents, and anyone with access to the project's database can resume or reproduce
 the job.

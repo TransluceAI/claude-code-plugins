@@ -1,6 +1,6 @@
 ---
-title: "Visualization and custom renderers"
-description: "How the viewer draws a job, and how renderers teach it to show your own types, steps, and results."
+title: "Custom renderers"
+description: "The viewer draws every job with default renderers. Write your own to show your types, steps, and results."
 ---
 
 fxtr's web **viewer** shows a job as it runs and after it finishes: the graph of workflows and
@@ -27,6 +27,11 @@ For entities, the subject is the `fxtr_type` string from the entity's definition
 every entity type needs one. For invocations, it is the `name=` given to `@step` or `@workflow` (or, by default, the Python function's module-qualified name).
 If no renderer is registered for a subject, the viewer falls back to generic ones that can be used with any value.
 Several renderers may target the same slot and subject, in which case the viewer offers a switcher.
+
+What a renderer draws in its slot is a **view**. The renderer is the component you write and
+register. The view is what a reader sees in the viewer, picks in the switcher, and opens from a
+link. Each renderer provides one view. The viewer has views of its own as well, such as the data
+tree of any entity and the table of a step's arrays.
 
 A renderer is worth writing when an entity holds a lot of data, or when some of its fields deserve
 more emphasis than others. A renderer for an entity type is an ordinary component that receives
@@ -99,7 +104,8 @@ overview everything it needs (see [Read results](../guides/running-and-viewing-j
 ## Renderer packages and view bundles
 
 A project's renderers live in a TypeScript package of their own, `views/` in a project created by
-`fxtr new`, which is built into a **view bundle** that the viewer loads at runtime. The viewer
+`fxtr new`, which is built into a **view bundle** that the viewer loads at runtime. The directory
+and the bundle are named for the views the package provides. The viewer
 hands the bundle its own copies of React and `fxtr-view`, so renderers share its state and context,
 and nothing about a project is compiled into the viewer, so one viewer serves every project. While
 it runs, `fxtr view` rebuilds the bundle whenever the renderers' sources change, and open pages

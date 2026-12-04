@@ -141,9 +141,12 @@ that fits: one question, answered with model calls.
    * sampling settings go in a small entity of the project's own, `SamplingParamsEntity`, because an
      array can't hold a `SamplingParams` itself.
 
-   Use behaviors' types for what they cover: `ChatRollout` for a conversation, `Transcript` for what
-   a judge reads, and `Judgment` for a judge's answer. Define experiment-specific types for the
-   sampling entity, a per-condition summary, and the final report. By default, name them
+   Use behaviors' types for what they cover: `ChatRollout` for a conversation that behaviors runs,
+   `Transcript` for that conversation as a judge reads it, and `Judgment` for a judge's answer.
+   Define experiment-specific types for the sampling entity, a per-condition summary, and the final
+   report. A record that behaviors did not make, such as a session read from logs, gets a type of
+   its own, and a judge reads it as it is: see "Judge the type you have" in the
+   [behaviors skill](../behaviors/SKILL.md). By default, name them
    "local.{projectname}.{TypeName}" (there is not yet a global registry of types).
 
 Show the design in one short block before writing code, along with
@@ -210,7 +213,7 @@ the package for experiment code, the renderer package `views/`, `.env`, and `fxt
 ## 4. Write the experiment
 
 Read [Workflows and steps](../fxtr/references/concepts/workflows-and-steps.mdx),
-[Arrays and parallel computations](../fxtr/references/concepts/arrays-and-parallel-computations.mdx),
+[Arrays and mapping](../fxtr/references/concepts/arrays-and-mapping.mdx),
 and [Calling language models](../behaviors/references/guides/language-models.mdx).
 
 Then tell the user what you are about to do, and then write the following:
@@ -238,7 +241,7 @@ parts live in the launcher.
 Next, you can offer to test out the experiment logic by running it with a fake model, and ask the
 user if they want you to do this. If so, you can point the project at a scratch schema
 (set `schema` in `fxtr.local.toml`, as
-[Before you launch](../fxtr/references/guides/running-and-viewing-jobs.mdx#before-you-launch)
+[How to launch a job](../fxtr/references/guides/running-and-viewing-jobs.mdx#how-to-launch-a-job)
 says), launch the pilot with `make_api` returning a fake model, and set the schema back. This
 catches mistakes in the steps, the workflow, the launcher, and the summary before any of them
 costs money, and nothing from it lands in the real results.
@@ -298,7 +301,7 @@ changes on a first experiment:
   that receive it get new inputs at the same addresses and stop on cache conflicts. If the old
   results should be kept for comparison, make the change a new condition instead; otherwise
   explain the choices in
-  [Resolving a job's conflicts](../fxtr/references/concepts/managing-the-step-cache.mdx#resolving-a-jobs-conflicts)
+  [Resolving cache conflicts](../fxtr/references/concepts/managing-the-step-cache.mdx#resolving-cache-conflicts)
   and let the user pick.
 * **Adding a new step at the end** (e.g. for a new analysis): all previous steps will hit the cache,
   so you can just insert the new step into the workflow in place.

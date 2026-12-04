@@ -224,10 +224,14 @@ A `ModelRequest` has `context` (the messages), `tools`, `tool_choice`, `parallel
 `ModelCallFailure`; check which before reading the response's fields. In `usage`, the counts of
 cached and reasoning tokens are `None` when the provider doesn't report them.
 
-Reasoning in a response is a `ContentReasoning` block. Its `form` says what its `text` is: the
-model's own reasoning (`"full"`), a summary the provider wrote of it (`"summary"`), or reasoning the
-provider withheld (`"redacted"`, with empty text). Its `reasoning_state` is what the provider asks
-to be sent back on the next request of the conversation. Keep the block as it is in the context of
+Reasoning in a response is a `ContentReasoning` block. A block has up to two texts, each in a
+field of its own. `reasoning` is the model's own reasoning. `summary` is a summary of the reasoning
+that the provider wrote. Either is `None` when the provider did not send it, and a block can have
+both. `redacted` is `True` when the provider withheld the reasoning for safety, and the block then
+has neither text. A block with neither text is not redacted unless `redacted` is `True`: a provider
+also sends a block with only state when it shows no summary. Its `reasoning_state` is what the
+provider asks to be sent back on the next request of the conversation. Keep the block as it is in
+the context of
 later requests: an adapter sends a provider back only the state that provider issued for that
 model, and leaves out reasoning it can't use, listing it in `adaptation_losses`.
 
@@ -514,7 +518,9 @@ means indexing with an entity's name, such as `results[run]`, is read as a citat
 
 To have the addresses checked, use `AGENT_RUN_LINE_CITATION_FORMAT`, from
 `behaviors.judging.agent_run_evidence`: make the field with its `schema(description=...)`
-method, which gives it the format `"citations"`, and pass it in `custom_formats`.
+method, which gives it the format `"citations"`, and pass it in `custom_formats`. It checks
+lines of an `AgentRun` or a `Transcript`. To cite lines of your own type, write a format of your
+own, as [Judging your own types](../guides/judging-your-own-types.mdx) shows.
 
 With that format, an agent run or a transcript is cited by line. `judge` writes each one into
 the prompt with a label on every message and on every line of it:
@@ -547,6 +553,28 @@ message:
 ```
 
 So a citation can name part of a script.
+
+A message's reasoning is written before what the message says or does. The model's own
+reasoning is between `<reasoning>` tags, and the provider's summary is between
+`<reasoning summary by the model provider>` tags. Each non-empty line of either has an `R` label. `R` labels are
+numbered from `R0` within the message, apart from the `L` labels, so a citation of an `L` line
+names the same line whether or not the message has reasoning:
+
+```text
+<|T0B3; role: assistant|>
+<reasoning>
+<|R0|>17*23 = 391
+<|R1|>391 - 9 = 382
+</reasoning>
+<|L0|>The answer is 382.
+</|T0B3; role: assistant|>
+```
+
+A reasoning block with no text is one line with no label: `<reasoning not sent by the model
+provider>` when the provider sent no text of the reasoning, and `<reasoning redacted by the model
+provider>` when the provider withheld it. Neither can be cited. To keep reasoning from a judge, leave the reasoning blocks out
+of the transcript ([Reasoning in the
+transcript](../guides/language-models.mdx#reasoning-in-the-transcript)).
 
 Every citation has anchors after its lines. The anchors name the part of the lines that a claim
 rests on: the first and the last characters of the part, each in double quotes, with `…` (or
@@ -581,12 +609,13 @@ validator's message gives the anchors for the whole cited lines.
 
 A citation names the entity, then a line or a run of lines, then anchors:
 
-| Citation                          | What it cites                                                      |
-| --------------------------------- | ------------------------------------------------------------------ |
-| `[run:T0B3L1 "start"…"end"]`      | The part of line 1 of that message from `start` to `end`           |
-| `[run:T0B3L0-1 "start"…"end"]`    | The part of lines 0 to 1 from `start` in line 0 to `end` in line 1 |
-| `[run:T0B3L1 "text"]`             | Exactly `text`, in line 1                                          |
-| `[transcript:B3L1 "start"…"end"]` | A part of a line of a transcript given by itself                   |
+| Citation                          | What it cites                                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `[run:T0B3L1 "start"…"end"]`      | The part of line 1 of that message from `start` to `end`                                           |
+| `[run:T0B3L0-1 "start"…"end"]`    | The part of lines 0 to 1 from `start` in line 0 to `end` in line 1                                 |
+| `[run:T0B3L1 "text"]`             | Exactly `text`, in line 1                                                                          |
+| `[transcript:B3L1 "start"…"end"]` | A part of a line of a transcript given by itself                                                   |
+| `[run:T0B3R0-1 "start"…"end"]`    | A part of reasoning lines 0 to 1 of that message. A run of lines is all `L` lines or all `R` lines |
 
 In a field of this format, every citation has to be a line or a run of lines of an agent run or
 a transcript. The format's validator sends an answer back to the model when a citation:

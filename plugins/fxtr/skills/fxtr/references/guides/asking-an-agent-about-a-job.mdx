@@ -1,6 +1,6 @@
 ---
 title: "Asking an agent about a job"
-description: "A coding agent reads your jobs with fxtr's commands, and cites what it read with links into the viewer."
+description: "Have a coding agent answer questions about a job, and cite its answers with links into the viewer."
 ---
 
 A coding agent, such as Claude Code or Codex, can answer questions about your project's jobs:
@@ -86,7 +86,7 @@ your viewer page shows. They never launch, resume, or cancel a job. Each prints 
 | `fxtr jobs link`       | Makes a link that opens panels in the viewer.                                               |
 | `fxtr jobs open`       | Opens a link's panels in your open viewer page.                                             |
 
-## The viewer's URL
+## The viewer URL
 
 `fxtr jobs link` writes viewer links, so you need this only to read a link or to write one by
 hand. The viewer's URL holds the job, the level shown, the slice, and the open panels: the
@@ -101,8 +101,9 @@ http://127.0.0.1:8000/#job=<job id>&p=table(/outer/judge,model=sonnet)&p=.output
 following the one before it; `pin` opens one that stays as it is. A panel is an address, a view
 applied to a location and params:
 
-* **The view** is `table`, `invocation`, `tree`, `code`, a renderer's or page's id, or nothing for
-  the default.
+* **The view** is `table`, `invocation`, `tree`, `code`, the id of a
+  [renderer](../concepts/custom-renderers.mdx#renderers-slots-and-subjects) or a page, or nothing
+  for the default.
 * **The location** is a step path from the root (`/outer/judge`), or `cid:<cid>` for an entity,
   then a field path (`.output.transcript`, `.inputs.prompt`, `[2]` for a list item).
 * **Params** bind dims and the params a view declares, by name, as bare values (`3`, `sonnet`) or

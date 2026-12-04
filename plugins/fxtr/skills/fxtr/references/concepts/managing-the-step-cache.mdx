@@ -1,6 +1,6 @@
 ---
 title: "Managing the step cache"
-description: "How fxtr reuses step results across jobs, when it refuses to, and how to control it."
+description: "The step cache enables reuse of expensive non-deterministic work."
 ---
 
 Every step's result is stored in the project's **step cache**. A later job that asks for the
@@ -124,7 +124,7 @@ doesn't mean what it would in a shell glob. `--step NAME` narrows any selection 
 entries one step computed, and `--state` to entries in one state. From Python, the project client
 has `list_cache_entries` and `clear_cache_entries`, taking `prefix=`, `addresses=`, or `conflicts_in=`.
 
-### Resolving a job's conflicts
+### Resolving cache conflicts
 
 When a job stops on cache conflicts, `fxtr jobs status JOB` groups them into patterns and prints
 the commands that fix them:
@@ -166,9 +166,9 @@ There are three ways forward, and they suit different situations:
     Resume with `--overwrite-cache-conflicts`. Every conflicting step runs and replaces the old
     result, as if you had cleared it first. Steps downstream whose inputs change as a result
     conflict in turn and are overwritten by the same resume; steps whose inputs come out the same
-    reuse their results. The flag applies to that one run. `fxtr run` takes it too, and from
-    Python, `client.submit`, `client.run`, `client.resume`, `run_job`, and `launch_cli` take
-    `overwrite_cache_conflicts=True`.
+    reuse their results. The flag applies to that one run. A new launch takes it too:
+    `--overwrite-cache-conflicts` on `fxtr run`, or `overwrite_cache_conflicts=True` in a
+    launcher.
 
     ```bash
     uv run fxtr resume 3fa3df92-… --overwrite-cache-conflicts
@@ -188,7 +188,7 @@ There are three ways forward, and they suit different situations:
 Neither overwriting nor clearing touches an entry whose step another job is running at that
 moment. Wait for that job, or cancel it, and resolve the conflict afterwards.
 
-### Reusing another job's results
+### Reusing results from another job
 
 Clearing the cache does not mean that the data is lost!
 Every job maintains an immutable record of the exact step results that were used when it ran.
@@ -199,6 +199,16 @@ puts the results a job took back into the cache at their addresses, so later job
 You can also use this to import parts of the cache from a separate copy of the experiment database
 (e.g. from a collaborator's copy). The command `fxtr jobs import FILE --adopt-cache` both makes the
 imported job available and adopts all of its cache entries so that they are used by local jobs.
+`fxtr pull REF --adopt-cache` does the same for a job on a remote.
+
+An adopted result is matched like any other entry: by its address and its fingerprint. A later
+job reuses it when it asks for the same step, with the same inputs, at the same address, and it
+gets a cache conflict when the inputs differ. The code that produced the result isn't compared.
+The viewer says where a reused result came from: a step's details name the job ("from job …
+(reused from its cache)") and the commit that computed it. Adopting never replaces an entry that
+holds a different request's result unless you pass `--overwrite-cache-conflicts`.
+[Working with collaborators](../guides/working-with-collaborators.mdx) uses adoption to combine
+two people's jobs in a rollup.
 
 ## Handling changes to step logic
 
@@ -212,6 +222,14 @@ This is a deliberate choice, since it is difficult to predict what code changes 
 and it is often useful to significantly refactor code without invalidating previous results. We choose
 to simply *track* the differing code versions, and allow users to directly control whether or not
 their changes should invalidate the cache.
+
+In summary:
+
+| What changed                                                               | What the next job does                                                                        |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| A step's inputs, at the same address                                       | Stops with a cache conflict. You choose whether the old result is replaced.                   |
+| The address: the `root`, a local name along the way, or a dimension's name | Runs the step, and stores the result at the new address. The old result stays at the old one. |
+| A step's body, or anything it reads that isn't an input                    | Reuses the old result. Nothing reports the change.                                            |
 
 To make sure that code changes do not lead to invalid results in the cache, we recommend following one of
 the following two best practices.
@@ -228,7 +246,7 @@ uv run fxtr cache clear --all --step qa.answer
 <Tip>
   To keep trial runs apart from real results, you can also point the project at a scratch database schema
   while experimenting: set `schema` in `fxtr.local.toml` to another name, and set it back for
-  real runs. See [Before you launch](../guides/running-and-viewing-jobs.mdx#before-you-launch).
+  real runs. See [How to launch a job](../guides/running-and-viewing-jobs.mdx#how-to-launch-a-job).
 </Tip>
 
 ### Adding configuration to stable steps
@@ -246,10 +264,12 @@ the code produced each result, and the system cannot protect you if you forget. 
   and handle configuration changes by adding a field to that entity.
   Or, you can make each configuration argument its own entity. The fingerprint then tracks each setting,
   and each result points at the exact inputs that produced it.
-* **If the change is too large for a flag, give the step a new name**, for example by adding a
-  version suffix: `qa.answer` becomes `qa.answer_v2`. The new name gets fresh cache entries, old
-  results stay intact and attributable, and jobs that still reference the old step continue to
-  work.
+* **If the change is too large for a flag, write a new step and keep the old one.** Give the new
+  step a version suffix in both of its names: register it as `qa.answer_v2`, and schedule it under
+  the local name `answer_v2`. The new local name gives it new cache addresses, so it gets fresh
+  cache entries, old results stay intact and attributable, and workflows that still schedule the
+  old step continue to work. A new registered name alone isn't enough: at the old addresses, the
+  next job stops with a cache conflict.
 
 The same reasoning applies to anything that influences a result: model IDs, prompts, sampling
 settings, dataset contents. Pass them in as inputs, and the fingerprint tracks them for you. A step

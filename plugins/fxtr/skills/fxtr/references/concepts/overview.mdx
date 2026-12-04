@@ -1,6 +1,6 @@
 ---
 title: "Core concepts"
-description: "How projects, steps, workflows, jobs, arrays, and entities fit together."
+description: "A fxtr experiment is code that describes a computation, and a record of what happened when it ran."
 ---
 
 ## The mental model
@@ -19,18 +19,24 @@ connecting every input, operation, and result. The record lives in the project's
 you can inspect it in the viewer, resume it after an interruption, and reuse its expensive results
 in later runs.
 
-The concept pages that follow build this picture up one layer at a time:
+The concept pages that follow build this picture up one layer at a time. The first four are
+about writing an experiment:
 
 1. [Workflows and steps](workflows-and-steps.mdx): how the experiment code is
    structured, and the rules each kind of function follows.
-2. [Arrays and parallel computations](arrays-and-parallel-computations.mdx): the data
-   model, and how a step is mapped over data to express a sweep.
+2. [Arrays and mapping](arrays-and-mapping.mdx): the data model, and how a step is
+   mapped over data to express a sweep.
 3. [Entities and custom types](entities-and-custom-types.mdx): stored records with
    identities of their own, for transcripts, verdicts, configurations, and reports.
-4. [Managing the step cache](managing-the-step-cache.mdx): how results are reused
+4. [Custom renderers](custom-renderers.mdx): how the viewer draws a job, and how to
+   teach it about your types.
+
+The last two are about the data that an experiment produces:
+
+5. [Job records](job-records.mdx): what a job records, how a project keeps its
+   jobs, and how they relate to the code in git.
+6. [Managing the step cache](managing-the-step-cache.mdx): how results are reused
    across jobs, and how to control that.
-5. [Visualization and custom renderers](visualization-and-custom-renderers.mdx): how
-   the viewer draws a job, and how to teach it about your types.
 
 ## Glossary
 
@@ -55,7 +61,7 @@ The concept pages that follow build this picture up one layer at a time:
 <ResponseField name="Array">
   A collection of values of one schema, indexed by named dimensions such as `model` or
   `prompt`. Every input and output of a step or workflow is an array; a single value is an array
-  with no dimensions. See [Arrays and parallel computations](arrays-and-parallel-computations.mdx).
+  with no dimensions. See [Arrays and mapping](arrays-and-mapping.mdx).
 </ResponseField>
 
 <ResponseField name="Handle">
@@ -78,8 +84,15 @@ The concept pages that follow build this picture up one layer at a time:
 
 <ResponseField name="Job">
   One durable execution of a root workflow on a set of input arrays. A job records its progress
-  as it runs, so it can be inspected while running and resumed if it stops. See
-  [Running and viewing jobs](../guides/running-and-viewing-jobs.mdx).
+  as it runs, so it can be inspected while running and resumed if it stops. A project keeps its
+  results as jobs, and a job is what you share. See [Job records](job-records.mdx)
+  and [Running and viewing jobs](../guides/running-and-viewing-jobs.mdx).
+</ResponseField>
+
+<ResponseField name="Remote">
+  A place outside your database that holds jobs, such as a fxtr hub. You push a job to a remote,
+  and a collaborator pulls it into their own database. See
+  [Sharing jobs with the fxtr hub](../guides/sharing-jobs.mdx).
 </ResponseField>
 
 <ResponseField name="Project array">
@@ -103,7 +116,7 @@ The concept pages that follow build this picture up one layer at a time:
   A web app, started with `fxtr view`, that shows a project's jobs: each workflow's graph, the
   arrays flowing through it, and the entities they reference, through renderers you can
   customize. See [Watch jobs in the viewer](../guides/running-and-viewing-jobs.mdx#watch-jobs-in-the-viewer)
-  and [Visualization and custom renderers](visualization-and-custom-renderers.mdx).
+  and [Custom renderers](custom-renderers.mdx).
 </ResponseField>
 
 ## Why steps and workflows are separate

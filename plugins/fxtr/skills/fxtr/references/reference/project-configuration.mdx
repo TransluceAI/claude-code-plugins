@@ -1,6 +1,6 @@
 ---
 title: "Project configuration"
-description: "What fxtr new writes, and the settings in pyproject.toml and fxtr.local.toml."
+description: "The files of a fxtr project, and every setting in pyproject.toml and fxtr.local.toml."
 ---
 
 A fxtr project is a uv project whose Python package defines steps and workflows. Two files beside
@@ -99,8 +99,7 @@ package = "views"
 
 <ResponseField name="[tool.fxtr.remotes.NAME]" type="table">
   A remote that every checkout of the project shares, which `fxtr remote add` writes. Its `kind`
-  says which other settings it has (see
-  [Pushing and pulling jobs](../guides/pushing-and-pulling-jobs.mdx#set-up-a-remote)).
+  says which other settings it has (see [Remotes](#remotes)).
 </ResponseField>
 
 The other settings are uv's and Python packaging's, chosen for fxtr:
@@ -144,7 +143,7 @@ jobs, project arrays, entities, and the step cache. Resuming or viewing a job th
 configuration that launched it. The project's client creates the tables when they are missing, but
 it doesn't start the server or create the database. To keep trial runs apart from real results,
 point the project at a scratch schema while experimenting (see
-[Before you launch](../guides/running-and-viewing-jobs.mdx#before-you-launch)).
+[How to launch a job](../guides/running-and-viewing-jobs.mdx#how-to-launch-a-job)).
 
 <ResponseField name="default_remote" type="string">
   This computer's default remote, which overrides `[tool.fxtr] default_remote`.
@@ -153,12 +152,81 @@ point the project at a scratch schema while experimenting (see
 
 <ResponseField name="[remotes.NAME]" type="table">
   A remote that only this computer uses, which `fxtr remote add --local` writes. A name can be
-  configured in only one of the two files (see
-  [Pushing and pulling jobs](../guides/pushing-and-pulling-jobs.mdx#set-up-a-remote)).
+  configured in only one of the two files (see [Remotes](#remotes)).
 </ResponseField>
 
 fxtr reads both files strictly: a setting it doesn't know, or a value of the wrong type, is an
 error, so a misspelled setting is never silently ignored.
+
+## Remotes
+
+A remote is a place to push jobs to and pull them from, and a table in one of the two files.
+`fxtr remote add` writes the table, and you can also write it by hand
+([Set up a remote](../guides/sharing-jobs.mdx#set-up-a-remote) shows the commands):
+
+```toml pyproject.toml
+[tool.fxtr]
+modules = ["my_experiments.steps"]
+default_remote = "team"
+
+[tool.fxtr.remotes.team]
+kind = "hub"
+url = "https://hub.example.com"
+project = "HUB-PROJECT-ID"   # from the project's page on the hub
+git_remote = "origin"         # the default
+
+[tool.fxtr.remotes.registry]
+kind = "oci"
+repository = "ghcr.io/OWNER/PROJECT-jobs"   # lowercase
+git_remote = "origin"                       # the default
+annotations = { "org.opencontainers.image.source" = "https://github.com/OWNER/PROJECT" }
+```
+
+In `fxtr.local.toml`, `default_remote` goes at the top of the file and a remote is a
+`[remotes.NAME]` table. A name can be configured in only one of the two files. fxtr checks a
+remote's settings when a push or a pull uses it.
+
+<ResponseField name="kind" type="string" required>
+  The kind of remote: `hub` or `oci`.
+</ResponseField>
+
+<ResponseField name="git_remote" type="string" default="origin">
+  The git remote that a push sends the job's commits to, and that a pull fetches them from.
+</ResponseField>
+
+A `hub` remote has these settings. The URL must be `https`, except `http` to `localhost`,
+`127.0.0.1`, or `::1` for a hub running on your computer: your credential is sent with every
+request, and it goes only where no one on the way can read it. Log in to that hub's URL with
+`fxtr hub login URL`.
+
+<ResponseField name="url" type="string" required>
+  The hub's origin.
+</ResponseField>
+
+<ResponseField name="project" type="string" required>
+  The id of the hub project, shown on the project's page on the hub.
+</ResponseField>
+
+An `oci` remote has these settings, and needs the `oci` extra (see
+[An OCI remote](../guides/sharing-jobs.mdx#an-oci-remote)).
+
+<ResponseField name="repository" type="string" required>
+  The registry repository that holds the jobs, as `HOST/PATH`, with no tag.
+</ResponseField>
+
+<ResponseField name="annotations" type="table">
+  More annotations for each push, as names to strings. Names that fxtr writes itself
+  (`org.opencontainers.image.created`, and names that start with `org.transluce.fxtr.`) are
+  refused.
+</ResponseField>
+
+<ResponseField name="auth_file" type="string">
+  The only credential file to read for this remote, relative to the project root.
+</ResponseField>
+
+<ResponseField name="insecure" type="boolean" default="false">
+  Talk to the registry over plain HTTP, for a local registry.
+</ResponseField>
 
 ## `.env`
 

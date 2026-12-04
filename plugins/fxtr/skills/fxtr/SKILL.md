@@ -29,42 +29,44 @@ Installing fxtr, and a project's configuration, dependencies, and database.
 ### Writing experiments
 
 Steps and workflows, the arrays they compute over, and the records they store. A new experiment
-usually means reading Workflows and steps and Arrays and parallel computations.
+usually means reading Workflows and steps and Arrays and mapping.
 
-| Task                                                                                       | Read                                                                                         |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| Guide someone new to fxtr through designing and running their first experiment             | the adjacent [first-experiment skill](../first-experiment/SKILL.md)                          |
-| Write or change steps and workflows: signatures, determinism, hermeticity, failures        | [Workflows and steps](references/concepts/workflows-and-steps.mdx)                           |
-| Shape data and sweeps: arrays, handles, mapping, alignment, reductions, replicas           | [Arrays and parallel computations](references/concepts/arrays-and-parallel-computations.mdx) |
-| Filter, select, aggregate, or join arrays, or write SQL over them, in a workflow or a step | [Array queries](references/reference/array-queries.mdx)                                      |
-| Define records: entities or structs, configurations, verdicts, reports                     | [Entities and custom types](references/concepts/entities-and-custom-types.mdx)               |
-| Import external datasets, pass configuration, and store entities                           | [Importing external datasets](references/guides/importing-external-datasets.mdx)             |
-| Call a language model, hold a conversation, or judge outputs                               | the adjacent [behaviors skill](../behaviors/SKILL.md)                                        |
+| Task                                                                                       | Read                                                                             |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Guide someone new to fxtr through designing and running their first experiment             | the adjacent [first-experiment skill](../first-experiment/SKILL.md)              |
+| Write or change steps and workflows: signatures, determinism, hermeticity, failures        | [Workflows and steps](references/concepts/workflows-and-steps.mdx)               |
+| Shape data and sweeps: arrays, handles, mapping, alignment, reductions, replicas           | [Arrays and mapping](references/concepts/arrays-and-mapping.mdx)                 |
+| Filter, select, aggregate, or join arrays, or write SQL over them, in a workflow or a step | [Array queries](references/reference/array-queries.mdx)                          |
+| Define records: entities or structs, configurations, verdicts, reports                     | [Entities and custom types](references/concepts/entities-and-custom-types.mdx)   |
+| Import external datasets, pass configuration, and store entities                           | [Importing external datasets](references/guides/importing-external-datasets.mdx) |
+| Call a language model, hold a conversation, or judge outputs                               | the adjacent [behaviors skill](../behaviors/SKILL.md)                            |
 
 ### Visualizing experiments
 
 Renderers, which draw the project's entities, steps, and results in the viewer. Read Designing
 views before drawing anything in a renderer.
 
-| Task                                                                                               | Read                                                                                                                                              |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Write and register renderers for entity types, steps, and workflows, including results overviews   | [Visualization and custom renderers](references/concepts/visualization-and-custom-renderers.mdx), [Renderers](references/reference/renderers.mdx) |
-| Design a view, chart, or visualization to fit the viewer                                           | [Designing views](references/guides/designing-views.mdx)                                                                                          |
-| Build the renderer package, fix a bundle that doesn't build or load, or add a package to a project | [The renderer package](references/reference/renderers.mdx#the-renderer-package)                                                                   |
+| Task                                                                                               | Read                                                                                                          |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Write and register renderers for entity types, steps, and workflows, including results overviews   | [Custom renderers](references/concepts/custom-renderers.mdx), [Renderers](references/reference/renderers.mdx) |
+| Design a view, chart, or visualization to fit the viewer                                           | [Designing views](references/guides/designing-views.mdx)                                                      |
+| Build the renderer package, fix a bundle that doesn't build or load, or add a package to a project | [The renderer package](references/reference/renderers.mdx#the-renderer-package)                               |
 
 ### Running jobs
 
 Launching and following jobs, and the step cache that decides what a launch recomputes. Read
 Running and viewing jobs before the first launch.
 
-| Task                                                                                                   | Read                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Launch a job, watch it in the viewer, return a report and read results, resume, inspect, or share jobs | [Running and viewing jobs](references/guides/running-and-viewing-jobs.mdx)                                            |
-| Choose how many steps run at once, or speed up a job whose steps call APIs                             | [Choose how many steps run at once](references/guides/running-and-viewing-jobs.mdx#choose-how-many-steps-run-at-once) |
-| Set up a remote, push a job to a fxtr hub or an OCI registry, or pull one                              | [Pushing and pulling jobs](references/guides/pushing-and-pulling-jobs.mdx)                                            |
-| Reuse or recompute cached results, resolve cache conflicts, change a step's logic                      | [Managing the step cache](references/concepts/managing-the-step-cache.mdx)                                            |
-| Answer questions about a job's data, or cite it to the user                                            | [Asking an agent about a job](references/guides/asking-an-agent-about-a-job.mdx)                                      |
-| Look up a command's options                                                                            | [CLI reference](references/reference/cli.mdx)                                                                         |
+| Task                                                                                                                     | Read                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Launch a job, watch it in the viewer, return a report and read results, resume, find, or inspect jobs                    | [Running and viewing jobs](references/guides/running-and-viewing-jobs.mdx)                                |
+| Choose how many steps run at once, or speed up a job whose steps call APIs                                               | [Parallelism and concurrency](references/guides/running-and-viewing-jobs.mdx#parallelism-and-concurrency) |
+| Understand what a job holds, where results are kept, and why code and jobs move separately                               | [Job records](references/concepts/job-records.mdx)                                                        |
+| Export a job to a file or import one, set up a remote, push a job to a fxtr hub or an OCI registry, or pull one          | [Sharing jobs with the fxtr hub](references/guides/sharing-jobs.mdx)                                      |
+| Work in a project with other people: branch the code, push and pull jobs, and combine each person's workflow in a rollup | [Working with collaborators](references/guides/working-with-collaborators.mdx)                            |
+| Reuse or recompute cached results, resolve cache conflicts, change a step's logic                                        | [Managing the step cache](references/concepts/managing-the-step-cache.mdx)                                |
+| Answer questions about a job's data, or cite it to the user                                                              | [Asking an agent about a job](references/guides/asking-an-agent-about-a-job.mdx)                          |
+| Look up a command's options                                                                                              | [CLI reference](references/reference/cli.mdx)                                                             |
 
 ## Best practices
 
@@ -77,12 +79,10 @@ Do these by default, unless the user asks otherwise.
   [registered name](references/concepts/workflows-and-steps.mdx#registered-names), and the
   default name, taken from the function's module, changes when the function moves.
 * **Write each docstring's first sentence for the viewer.** The operation's card shows it, so make
-  it a short imperative sentence saying what the operation does
-  ([Watch jobs in the viewer](references/guides/running-and-viewing-jobs.mdx#watch-jobs-in-the-viewer)).
+  it a short imperative sentence saying what the operation does.
 * **Describe the experiment in `EXPERIMENT.md`** at the project root, which the viewer's rail
   links to: the question, what is compared or measured and why, and how scores are defined, in
-  plain English for a reader new to the experiment. Keep it current as the experiment changes
-  ([Watch jobs in the viewer](references/guides/running-and-viewing-jobs.mdx#watch-jobs-in-the-viewer)).
+  plain English for a reader new to the experiment. Keep it current as the experiment changes.
 * **Return a report from the root workflow**: one entity that references every result worth
   presenting, for the launcher and the results overview to read
   ([Read results](references/guides/running-and-viewing-jobs.mdx#read-results)).
@@ -114,7 +114,7 @@ before [adding one](references/reference/renderers.mdx#adding-a-package-to-a-pro
   asking the reader to select one; `singleInvocation`, which does that, is deprecated.
 * **Give the root workflow a results overview**: an `InvocationPanel` that reads the workflow's
   report and presents the experiment's findings
-  ([Results overviews](references/concepts/visualization-and-custom-renderers.mdx#results-overviews)).
+  ([Results overviews](references/concepts/custom-renderers.mdx#results-overviews)).
 * **Show hover content with `HoverCard`.** To show more about an element that is not a chart's
   mark (a chip in text, a cell of a table), wrap the element in `HoverCard` from `fxtr-view-kit`.
   Don't draw your own card with `position: absolute`: each pane is a scroll box, and the pane cuts
@@ -124,13 +124,13 @@ before [adding one](references/reference/renderers.mdx#adding-a-package-to-a-pro
   the entity beside the view with `EntityLink`, or with `useEntityLinks().open(id, params)` when the
   view draws the element itself. Name the part with a selector param, which the entity's view
   declares and reads
-  ([Params of an entity's views](references/reference/renderers.mdx#params-of-an-entitys-views)).
+  ([Params of entity views](references/reference/renderers.mdx#params-of-entity-views)).
   Don't scroll to a copy of the entity embedded further down the view.
 * **Ship a citation format with its renderer.** When you define a format, translate each saved
   `address_in_entity` into parameters the cited entity's renderer uses to show the evidence.
   The hub loads the compatible renderer bundle attached to the job's push. The local viewer
   uses the project's current bundle, so check saved citations when rebuilding for older jobs.
-  [Params of an entity's views](references/reference/renderers.mdx#params-of-an-entitys-views)
+  [Params of entity views](references/reference/renderers.mdx#params-of-entity-views)
 * **Scroll to a selected part with `scrollIntoPane`.** In a view that reads a selector, get the
   part's element from a ref and call `scrollIntoPane` from `fxtr-view-kit` in an effect, returning
   its result. Don't call `scrollIntoView`, which also moves the viewer's panes sideways, and don't
@@ -158,7 +158,7 @@ before [adding one](references/reference/renderers.mdx#adding-a-package-to-a-pro
 * **Link the user to what you are pointing at.** The viewer's URL holds the job, the level shown,
   the slice, and the open panels, so instead of describing where to click, give the user a link.
   Make it with `fxtr jobs link`. If the project's fxtr has no such command, write it as
-  [The viewer's URL](references/guides/asking-an-agent-about-a-job.mdx#the-viewers-url)
+  [The viewer URL](references/guides/asking-an-agent-about-a-job.mdx#the-viewer-url)
   says, and tell the user you wrote it by hand. When such a link passes params to an entity's
   view, link the entity by its cid: an older viewer does not pass params to an entity at a
   step's field path.
@@ -222,6 +222,8 @@ takes. Don't read the viewer's GraphQL API: it is not a supported interface.
     '{"cid": "<cid>", "address_in_entity": "T0B4L3 \"yt = te\"…\"ytr, yt\""}'`.
   * The lines of an argument shown below a tool call, such as a script, are labelled too: cite
     the lines that show the point, not the whole call.
+  * Lines of a message's reasoning have `R` labels, counted apart from the `L` labels: cite them
+    the same way (`T0B4R0-2 "start"…"end"`). A run of lines is all `L` or all `R`.
   * Add anchors to every line address you write: the first and last characters of the part that
     supports the claim, such as `T0B4L3 "yt = te"…"ytr, yt"`. Each anchor is at least 5
     characters (or a whole line), copied exactly, and is in its line once. When an edge of a line

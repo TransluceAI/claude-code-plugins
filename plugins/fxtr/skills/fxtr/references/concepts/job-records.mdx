@@ -1,0 +1,71 @@
+---
+title: "Job records"
+description: "Every launch records a job at one commit of your code."
+---
+
+Every time you launch a fxtr experiment, a **job** is created.
+Its records store the inputs and the result of
+every step, the run's attempts, errors, and log lines, and the commit of the project's code at time of launch.
+
+Here's an example job, drawn as an outline, which judges 200 support chats against a rubric:
+
+```text
+job 3fa3df92-2edb-4088-9e1f-a99d28b7ec77
+  workflow   evals.support_chats
+  root       support-chats
+  commit     4c1e9a7
+  inputs
+    rubric        "Resolved means the customer says so."
+    transcripts   200 transcripts, keyed c1 to c200
+  steps
+    support-chats/judge[chat:"c1"]
+      inputs      the rubric, and the transcript of c1
+      result      true
+      attempt     succeeded in 4 s, at commit 4c1e9a7
+      logs        2 lines
+    ... and 199 more, one for each chat
+  result     200 judgments, keyed like the transcripts
+```
+
+## How jobs and code are connected
+
+Each launch creates a job and gives it a UUID. The job is tied to the commit it ran at:
+
+```text
+        job 88be1042
+              |
+              C-------------------------D       new-rubric
+             /                           \
+  A---------B-------------------E---------F     main
+            |                   |
+      job 3fa3df92        job 51f0c7aa
+                          job c01d77e2
+```
+
+Several important things to keep in mind:
+
+* **Branching/merging code neither creates new jobs nor changes existing ones.** Merging commits `C, D` into `main` only moves code. However, if you launch commit `F`, you may get cache hits to `job 88be1042`'s results.
+* **Jobs have no hierarchy of their own.** Job `51f0c7aa` isn't a "newer" version of job
+  `3fa3df92` per se. It's just a different job. You are responsible for keeping track of which jobs contain the latest results. Star a job in the viewer to keep track of it.
+
+## Jobs and the step cache
+
+The database holds two things that are easy to confuse:
+
+|                 | A job                                                  | The [step cache](managing-the-step-cache.mdx)                                                |
+| --------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| What it is      | The record of one run, with every result that run used | One index for the whole project: for each cache address, the result that the next job reuses |
+| When it changes | Never, once the job has succeeded                      | Whenever a job stores a result, or you clear or adopt entries                                |
+| How it travels  | `fxtr push` and `fxtr pull`                            | It doesn't: it stays in your database                                                        |
+
+Two things follow:
+
+* **Clearing the cache never changes a job.** The job still holds every result it used.
+* **Pulling a job doesn't change your cache.** Your cache won't be polluted by pulling jobs. You can selectively adopt other jobs' cache by running a command (see
+  [Reusing results from another job](managing-the-step-cache.mdx#reusing-results-from-another-job)).
+
+## How to share a job
+
+`uv run fxtr push JOB` publishes a job to the [fxtr hub](../guides/sharing-jobs.mdx#a-hub-remote), where your team can open it in the browser,
+and `uv run fxtr pull JOB` brings it into a collaborator's database. See
+[Sharing jobs with the fxtr hub](../guides/sharing-jobs.mdx) for the setup.

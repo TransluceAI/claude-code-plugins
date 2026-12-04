@@ -6,7 +6,7 @@ description: "Filter, reshape, aggregate, and join arrays with the query builder
 This page is the reference for querying arrays: filtering, reshaping, aggregating, and joining
 them, in a workflow or in a step. Write a query with Python methods such as `filter()` and
 `aggregate()`, called the query builder, or with SQL through `fxtr.sql(...)`.
-[Querying, filtering, and aggregating arrays](../concepts/arrays-and-parallel-computations.mdx#querying-filtering-and-aggregating-arrays)
+[Querying, filtering, and aggregating arrays](../concepts/arrays-and-mapping.mdx#querying-filtering-and-aggregating-arrays)
 introduces both.
 
 Writing a query does not run it; `collect()` does. Over arrays (`Array`), `collect()` runs the
@@ -78,7 +78,7 @@ Launch it with a `[model: str, run: int]` array of runs as its input (see
   is one value with no dimensions, which `item()` reads as a `Summary`.
 * **Mapping** over `model` calls `summarize` once for each model that has a row in `finished`. A
   model whose runs all ended in an error has no rows there, so the result has no row for it (see
-  [Mapping logic over arrays](../concepts/arrays-and-parallel-computations.mdx#mapping-logic-over-arrays)).
+  [Mapping logic over arrays](../concepts/arrays-and-mapping.mdx#mapping-logic-over-arrays)).
 
 In the viewer, a query appears inside the argument of the step that reads it: `summarize`'s
 `runs` argument reads `query(runs)`.
@@ -234,7 +234,7 @@ of the workflow body).
 
 A list is one value, so a step can't be mapped over its elements. SQL can turn the elements into
 a dimension with `unnest`, and fold a dimension back into a list with `list(...)`: see
-[Turning lists into dimensions](../concepts/arrays-and-parallel-computations.mdx#turning-lists-into-dimensions).
+[Turning lists into dimensions](../concepts/arrays-and-mapping.mdx#turning-lists-into-dimensions).
 The query builder has no `unnest`, so this needs SQL.
 
 ## Build a query
@@ -498,7 +498,7 @@ run cached, and what happens depends on how the answer was used:
 
 * A step that receives the new answer is in cache conflict: the job stops with a cache conflict
   at its address (see
-  [Resolving a job's conflicts](../concepts/managing-the-step-cache.mdx#resolving-a-jobs-conflicts)).
+  [Resolving cache conflicts](../concepts/managing-the-step-cache.mdx#resolving-cache-conflicts)).
 * A workflow that chose which steps to run from the answer can build a different graph. The job
   then fails with `DeterminismError`, or, when no cached step is asked for a different call,
   finishes with results computed from the new answer.
