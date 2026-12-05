@@ -1,0 +1,198 @@
+---
+title: "Working with collaborators"
+description: "Build an experiment with collaborators in a single fxtr project monorepo."
+---
+
+This guide illustrates how multiple people might collaborate in a single fxtr project monorepo, using the fxtr hub.
+In this example, we have two people, Ada and Grace, working in a shared repo on their individual laptops.
+Imagine they start with `main` holding shared resources:
+
+```text
+main
+  pyproject.toml         [tool.fxtr], with the hub remote
+  rubric.md              shared: the rubric
+  src/evals/
+    types.py             shared: the Judgment type
+    judging.py           shared: the judge step
+```
+
+## Individual work
+
+Ada is responsible for judging customer support chats. She creates a branch at `ada/support-chats` and writes a workflow and launcher:
+
+```text
+ada/support-chats
+  pyproject.toml
+  rubric.md
+  src/evals/
+    types.py
+    judging.py
++   support_chats.py         Ada's workflow
++ launch_support_chats.py    launches it
+```
+
+She runs the following commands. Her launcher launches the job under the root `support-chats`.
+By tagging the job, others can refer to it using an identifier that's easier to remember.
+
+```bash
+git switch -c ada/support-chats
+# write the workflow and its launcher, then commit
+uv run python launch_support_chats.py
+uv run fxtr push JOB --tag support-chats
+```
+
+Similarly, Grace is responsible for judging code reviews on branch `grace/code-reviews`. She adds `code_reviews.py` and
+`launch_code_reviews.py`, launches under the root `code-reviews`, and pushes her job with the tag
+`code-reviews`.
+
+## Combine in a rollup
+
+Imagine Ada and Grace both merge their code into `main`. We now want to roll up the results:
+
+```text
+main
+  pyproject.toml
+  rubric.md
+  src/evals/
+    types.py
+    judging.py
+    support_chats.py         from Ada's branch
+    code_reviews.py          from Grace's branch
++   rollup.py                the rollup workflow
+  launch_support_chats.py
+  launch_code_reviews.py
++ launch_rollup.py           launches it
+```
+
+But recall that the data is spread across two jobs living on the hub.
+
+### Option 1: adopt the cache
+
+One approach we can use is to adopt the cache of the individual jobs, allow everything to hit the cache, then compute the rollup.
+Suppose our rollup file looks like this:
+
+```python src/evals/rollup.py
+@workflow(name="evals.rollup")
+async def rollup(
+    context: WorkflowContext,
+    rubric: ScalarHandle[str],
+    support_chats: Annotated[ArrayHandle[str], "[chat: str]"],
+    code_reviews: Annotated[ArrayHandle[str], "[review: str]"],
+) -> ScalarHandle[float]:
+    """Judge both datasets, and compare them."""
+    chats = context.run_child_workflow(
+        "support_chats",
+        judge_support_chats,
+        {"rubric": rubric, "transcripts": support_chats},
+        override_cache_address_prefix="support-chats",
+    )
+    reviews = context.run_child_workflow(
+        "code_reviews",
+        judge_code_reviews,
+        {"rubric": rubric, "transcripts": code_reviews},
+        override_cache_address_prefix="code-reviews",
+    )
+    judgments = {"chats": chats, "reviews": reviews}
+    return context.run_step("compare", compare, judgments)
+```
+
+Notice how we are overriding the cache address prefixes, to key into the ones used by Ada and Grace's individual jobs (see
+[Customizing an address](../concepts/managing-the-step-cache.mdx#customizing-an-address)).
+
+Suppose Grace runs the rollup. Her own judgments are already in her step cache, so she pulls only Ada's
+job:
+
+```bash
+git switch main && git pull
+uv run fxtr pull support-chats --adopt-cache
+uv run python launch_rollup.py
+uv run fxtr push JOB --tag rollup
+```
+
+A judgment is reused only when its inputs match, so `launch_rollup.py` passes the same rubric and
+transcripts that the two launchers passed.
+
+### Option 2: read the results directly
+
+Another approach is to read the two jobs' results in the launcher, and pass them to the rollup as
+its inputs. The rollup then has no child workflows.
+
+```python src/evals/rollup.py
+@workflow(name="evals.rollup")
+async def rollup(
+    context: WorkflowContext,
+    chats: Annotated[ArrayHandle[Judgment], "[chat: str]"],
+    reviews: Annotated[ArrayHandle[Judgment], "[review: str]"],
+) -> ScalarHandle[float]:
+    """Compare the judgments of the two datasets."""
+    judgments = {"chats": chats, "reviews": reviews}
+    return context.run_step("compare", compare, judgments)
+```
+
+The launcher names the two jobs by their IDs, and reads the result of each:
+
+```python launch_rollup.py
+import uuid
+
+import anyio
+
+from fxtr.project.client import JobID
+from fxtr.project.running import open_local_client, run_job
+from evals.rollup import rollup
+
+
+CHATS = JobID(uuid.UUID("3fa3df92-2edb-4088-9e1f-a99d28b7ec77"))
+REVIEWS = JobID(uuid.UUID("88be1042-7c1d-4e0b-9a3f-5d2c6b8e4f10"))
+
+
+async def main() -> None:
+    async with open_local_client(__file__) as client:
+        chats = await (await client.job(CHATS)).result()
+        reviews = await (await client.job(REVIEWS)).result()
+        inputs = {"chats": chats, "reviews": reviews}
+        await run_job(client, rollup, inputs, root="rollup")
+
+
+if __name__ == "__main__":
+    anyio.run(main)
+```
+
+Grace pulls Ada's job as before, but without `--adopt-cache`, because nothing comes from the
+step cache. The pull prints the job's ID, and `uv run fxtr jobs list` shows the IDs of her own
+jobs:
+
+```bash
+git switch main && git pull
+uv run fxtr pull support-chats
+uv run python launch_rollup.py
+uv run fxtr push JOB --tag rollup
+```
+
+## When a shared resource changes
+
+Now suppose that Grace also reworded the rubric on her branch:
+
+```text
+grace/code-reviews
+  pyproject.toml
+~ rubric.md                  reworded
+  src/evals/
+    types.py
+    judging.py
++   code_reviews.py          Grace's workflow
++ launch_code_reviews.py     launches it
+```
+
+While Git allows this, the jobs no longer use the same rubric. If we apply the cache adoption technique, `fxtr` will raise a cache conflict while running the rollup.
+You have a few options:
+
+* **Judge the support chats again with the new rubric**: Run
+  `uv run fxtr resume JOB --overwrite-cache-conflicts`. This replaces those entries in your step
+  cache. Ada's job keeps the judgments it recorded.
+* **Keep both rubrics on purpose**: Give the rollup a rubric input for each workflow, and
+  launch it with both texts.
+
+If we read the results directly instead, nothing raises. The rollup succeeds, and compares
+judgments that were made with two different rubrics. So compare the jobs' inputs yourself before
+you trust the result: `uv run fxtr jobs steps JOB` prints the inputs of a job, each with the
+content ID of its array, and two inputs with the same ID hold the same data.

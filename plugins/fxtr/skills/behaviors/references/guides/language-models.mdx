@@ -202,7 +202,7 @@ if __name__ == "__main__":
 ```
 
 For repeated samples of each conversation, add `replicas={"sample": range(n)}` to the
-`run_step` call (see [Replicas](../../../fxtr/references/concepts/arrays-and-parallel-computations.mdx#replicas)).
+`run_step` call (see [Replicas](../../../fxtr/references/concepts/arrays-and-mapping.mdx#replicas)).
 
 ## A judge step
 
@@ -211,10 +211,12 @@ against an output schema, and sends a rejected answer back with what was wrong. 
 `Judgment`, an entity the viewer can show. See [Judging](../reference/api.mdx#judging) for
 all of its arguments.
 
-A judge reads a conversation as a `Transcript`. The first step below flattens a rollout into one
-with `ChatRolloutTranscriptProjection`. The second grades the conversation's final answer. Put
-both in the same module as the conversation step, whose `SamplingParamsEntity` and `make_api`
-they use:
+A judge reads any entity, as text that a function you give it writes
+(`entity_to_prompt_text`). This example judges a rollout that behaviors ran, so it uses
+behaviors' own type and function: the first step below flattens the rollout into a `Transcript`
+with `ChatRolloutTranscriptProjection`, and `DEFAULT_ENTITY_TO_PROMPT_TEXT` writes the
+transcript. The second step grades the conversation's final answer. Put both in the same module
+as the conversation step, whose `SamplingParamsEntity` and `make_api` they use:
 
 ```python
 import json
@@ -270,6 +272,11 @@ async def grade_answer(
         with anyio.CancelScope(shield=True):
             await api.aclose()
 ```
+
+To judge a record of your own type, such as a session that your project reads from logs, do
+not convert it to a `Transcript`. Pass the entity itself, with a function that writes it.
+[Judging your own types](judging-your-own-types.mdx) shows such a function, and a
+line citation format that lets the judge cite lines of your type.
 
 The judge's settings are step inputs, as the conversation's are:
 
@@ -352,6 +359,25 @@ The transcript step flattens every conversation, including one that didn't compl
 grades it as far as it went. To grade only completed conversations, check `rollout.status` first (see
 [Check a rollout's status before scoring it](#rollouts-settings-and-testing)).
 
+### Reasoning in the transcript
+
+A judge reads all the reasoning a transcript holds, and can cite it line by line
+([Citations](../reference/api.mdx#citations)). Neither `judge` nor the citation format has a
+setting that hides reasoning. You decide what reasoning a transcript holds when you make it:
+
+* **A conversation your experiment runs.** Set `SamplingParams.reasoning` for the conversation's
+  model. `ReasoningParams(enabled=False)` turns reasoning off. `ReasoningParams(summary=False)`
+  keeps reasoning on and asks the provider for no summary. An open model returns its own
+  reasoning whenever it reasons, and has no setting that hides it.
+* **A transcript you import.** Put each reasoning text in a `ContentReasoning` block inside the
+  `AssistantMessage` it came before, such as
+  `ContentReasoning(reasoning="...", summary=None)` for the model's own reasoning. If your source
+  keeps reasoning in a separate log, merge it into the messages yourself. Leave the blocks out to
+  keep reasoning from the judge.
+
+To store a conversation's reasoning and still judge it without the reasoning, write a step that
+returns a copy of the transcript with no `ContentReasoning` blocks, and judge the copy.
+
 ## Summarize the verdicts
 
 A reduction step takes one model's judgment references and loads them:
@@ -414,7 +440,7 @@ mean_scores = context.run_step(
   <Accordion title="Test without credentials">
     Any object with an async `generate(request)` method returning a `ModelResponse`, and an
     `aclose()` method, can stand in for a provider adapter. Return it from `make_api` in tests, and
-    run against a [scratch schema](../../../fxtr/references/guides/running-and-viewing-jobs.mdx#before-you-launch).
+    run against a [scratch schema](../../../fxtr/references/guides/running-and-viewing-jobs.mdx#how-to-launch-a-job).
   </Accordion>
 
   <Accordion title="Tools and custom conversation flows">

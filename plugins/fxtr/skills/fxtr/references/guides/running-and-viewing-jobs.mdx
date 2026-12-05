@@ -1,36 +1,27 @@
 ---
 title: "Running and viewing jobs"
-description: "Launch jobs from Python or the command line, watch them in the viewer, read their results, and resume, inspect, or share them."
+description: "Launch a job, watch it in the viewer, and read its results."
 ---
 
-Every job runs on the project's Postgres database, configured by `fxtr init` (see the
-[installation guide](../installation.mdx)). Launchers talk to it through the **project client**, which
-stores entities and manages jobs, project arrays, and the cache, and the project's **viewer** shows
-its jobs as they run and after they finish.
+This guide walks you through how to launch, manage, and view jobs.
 
-## Before you launch
+## How to launch a job
 
-* Commit first. A launch records the commit it runs and checks that the virtual environment
-  matches `uv.lock`, so it refuses uncommitted changes. Pass `allow_staged=True` (or
-  `--allow-staged` on the command line) to include staged changes; `run_job`, `launch_cli`,
-  `client.submit`, and `client.resume` all take it. `verify_environment=False` on
-  `open_local_client` or `launch_cli` (`--no-verify` on the command line) skips the check of the
-  environment, but never the pinning of the commit. Each attempt at a job records the commit it
-  ran and whether the environment was checked.
+Before you launch:
+
+* Commit first. Every job is associated with a commit, so the launcher refuses if you have
+  uncommitted changes.
 * Register your modules. Resuming a job, `fxtr run`, and the viewer import the modules in
-  `[tool.fxtr] modules`, not your launcher, so every step and workflow a job uses must be defined
+  `[tool.fxtr] modules`, so every step and workflow a job uses must be defined
   in one of them.
 * Use a scratch schema for trials. To keep trial jobs and cache entries apart from real
-  results, set `schema` in `fxtr.local.toml` to another name while experimenting (or run
-  `fxtr init` again with the same `--database-url`, another `--schema`, and `--force`), and set it
-  back for real runs.
-* Start the viewer and leave it running, so each launch shows its job in it (see
-  [Watch jobs in the viewer](#watch-jobs-in-the-viewer)).
+  results, set `schema` in `fxtr.local.toml` to another name while experimenting.
+* Start the viewer and leave it running, so each launch shows its job in it. See
+  [Watch jobs in the viewer](#watch-jobs-in-the-viewer) for more.
 
-## Launch from Python
+### Launch from Python
 
-The simplest launcher calls `launch_cli`, which opens the client, submits the job, opens it in the
-project's running viewer, waits, and reports the result:
+We offer two APIs for launching jobs from a Python `__main__` block: `launch_cli` and `open_local_client`. `launch_cli` is the simpler one:
 
 ```python launch.py
 from fxtr.entity_defns.array import Array
@@ -42,15 +33,11 @@ if __name__ == "__main__":
         [(("greeting",), "Hello there"), (("question",), "Why?")],
         ("[prompt: str]", str),
     )
-    launch_cli(experiment, {"prompts": prompts}, anchor=__file__, max_concurrency=64)
+    launch_cli(experiment, {"prompts": prompts}, anchor=__file__, root="word-count-v1")
 ```
 
-`anchor=__file__` tells fxtr which project the launcher belongs to. `max_concurrency` caps how
-many steps run at once (see [Choose how many steps run at once](#choose-how-many-steps-run-at-once)).
-If the job doesn't succeed, `launch_cli` exits with status 1.
-
-For more control, such as choosing the `root`, loading datasets, or reading results, write an
-async launcher with `open_local_client` and `run_job`:
+You can also write an async launcher with `open_local_client` and
+`run_job`. This is useful for more advanced operations like storing entities before a workflow begins, reading another job's results, or running more than one job:
 
 ```python launch.py
 import anyio
@@ -65,7 +52,7 @@ async def main() -> None:
         [(("greeting",), "Hello there"), (("question",), "Why?")],
         ("[prompt: str]", str),
     )
-    async with open_local_client(__file__, max_concurrency=64) as client:
+    async with open_local_client(__file__) as client:
         result = await run_job(client, experiment, {"prompts": prompts}, root="word-count-v1")
         print(list(result.items()))
 
@@ -74,23 +61,67 @@ if __name__ == "__main__":
     anyio.run(main)
 ```
 
-* `run_job` shows the job in the project's running viewer (`uv run fxtr view`) and prints its
-  link before waiting, then the job's status and result; with no viewer running, it prints how to
-  start one. The viewer's open tabs switch to the job when that loses nothing, or a new tab
-  opens when none is open (see [Watch jobs in the viewer](#watch-jobs-in-the-viewer)). `open_browser=False`, or
-  `FXTR_NO_BROWSER=1` in the environment, only prints the link. It raises `JobNotFinishedError`
-  if the job doesn't succeed.
-* `root` is the root workflow's pathname, and so the start of every cache address in the job.
-  See [Managing the step cache](../concepts/managing-the-step-cache.mdx).
-* Use `handle = await client.submit(...)` when you need the job's ID or want to control the
-  waiting yourself; `await wait_for_job(client, handle)` provides the same reporting as
-  `run_job`.
-* In a notebook, call `await main()` instead of `anyio.run(main)`.
+### Launch from the command line
 
-## Choose how many steps run at once
+`fxtr run` launches a workflow by its registered name:
 
-`max_concurrency`, on `launch_cli` and `open_local_client`, caps how many of a job's steps run at
-once. Note that all jobs run on a single event loop, so CPU-bound work will probably need a lower concurrency limit.
+```bash
+uv run fxtr run word_count.experiment --input prompts=@word_count_prompts --root word-count-v1
+```
+
+Inputs are JSON scalars, or `@NAME` for a snapshot of a
+[project array](importing-external-datasets.mdx#project-arrays). Anything more complex needs a launcher script. The [CLI reference](../reference/cli.mdx#jobs) lists the flags of `fxtr run` and `fxtr resume`.
+
+### Parallelism and concurrency
+
+`max_concurrency` limits how many steps can run at once,
+and `workers` sets how many Python processes run them. Concurrency lets steps make progress
+while others wait on I/O, such as model API calls. Multiple worker processes let steps use more
+than one CPU core.
+
+The concurrency limit applies across all workers together: `max_concurrency=1024, workers=4`
+allows up to 1024 active steps in total.
+
+For steps that spend most of their time waiting on API calls, raising `max_concurrency` lets
+more calls overlap. CPU-bound steps may need a lower concurrency limit: each process runs its
+steps on one event loop, so raising the limit alone doesn't give them more CPU time. Try raising
+`workers` when the launcher's process stays near 100% CPU and the job's rate stops rising with
+`max_concurrency`:
+
+```python launch.py
+launch_cli(experiment, {"prompts": prompts}, anchor=__file__, max_concurrency=1024, workers=4)
+```
+
+<Note>
+  Module-level state is loaded and maintained separately in each worker. Make sure to avoid relying on global state in your programs.
+</Note>
+
+## Manage jobs
+
+These CLI commands help you discover and act on jobs.
+
+### Find, inspect, and cancel jobs
+
+| Command                | Python                     | Purpose                                   |
+| ---------------------- | -------------------------- | ----------------------------------------- |
+| `fxtr jobs list`       | `await client.list_jobs()` | Every job, newest first.                  |
+| `fxtr jobs status JOB` | `await handle.status()`    | Where a job is, and why it stopped.       |
+| `fxtr jobs cancel JOB` | `await handle.cancel()`    | Ask the process running a job to stop it. |
+
+In Python, `handle = await client.job(job_id)` attaches to an existing job without starting it.
+The [CLI reference](../reference/cli.mdx#jobs) has each command's options.
+
+### Resume a stopped job
+
+Resume a job with its ID:
+
+```bash
+uv run fxtr resume 3fa3df92-2edb-4088-9e1f-a99d28b7ec77
+```
+
+A resume reuses every result the job already has and retries the unfinished work, including
+steps that raised exceptions. If the job stopped on
+a cache conflict, see [Resolving cache conflicts](../concepts/managing-the-step-cache.mdx#resolving-cache-conflicts).
 
 ## Watch jobs in the viewer
 
@@ -100,47 +131,8 @@ Start the viewer from the project, in a terminal of its own, and leave it runnin
 uv run fxtr view
 ```
 
-It selects a local port and opens the viewer in your browser; running it again while the
-project's viewer runs opens another tab of that one. The [CLI reference](../reference/cli.mdx#viewer)
-has its options. Each job you launch shows up in the viewer's open tabs, at the link the launcher
-prints, such as `http://127.0.0.1:8000/#job=<job id>`; with no tab open, the launch opens one.
-
-With auto-advance on, a tab switches to each job you launch or resume if you're viewing the root workflow of a job without any panels or slices selected.
-
-For one job, the viewer shows:
-
-* **The tree of workflow invocations.** The root workflow at the top, with each child workflow
-  one level down. A mapped child appears once per key.
-* **A card for every step and child workflow** a workflow scheduled, showing its docstring, how it
-  was mapped, its progress, and its log lines. A card's code chip, which names the commit the job
-  ran, opens the function's file as the job ran it in a pane, whose **Open** button opens it in your editor (choose which from its
-  menu).
-* **The arrays each operation received and produced**, as tables you can page through and slice
-  by dimension. A value that references an entity is a link.
-* **Entity details**, opened from any link, in a pane you can keep alongside the trace. Hovering a
-  link shows a preview.
-* **Your project's `EXPERIMENT.md`**, linked from the side rail.
-
-The first sentence of each step's and workflow's docstring is what appears on its card, so write
-those as short imperative sentences that tell a reader what the operation does, such as "Compute
-mean scores across judges." Leave out edge cases and what the step is mapped over, which the card
-already shows. For progress worth reading while a step runs, write log lines with
-`context.log(...)`, or publish the result so far with `context.preview(...)`, which the step's
-panel shows as it changes
-(see [Workflows and steps](../concepts/workflows-and-steps.mdx#the-context-argument)).
-
-`EXPERIMENT.md`, at the project root, describes the experiment for someone reading its results:
-the question it asks, what it compares or measures and why, and how each score or judgment is
-defined. Keep it current as the experiment changes.
-
-* Write it in plain English for a reader who knows the field but not this experiment. Define any
-  term specific to the experiment, or better, avoid it.
-* Leave out the steps of the computation, which the viewer's graph already shows, and leave out
-  code-level details and how to run it (the project's `README.md` is for those).
-
-All of this is drawn by the viewer's default renderers until the project adds its own, which can
-also give the root workflow a results overview: a view of the run that presents its results. See
-[Visualization and custom renderers](../concepts/visualization-and-custom-renderers.mdx).
+It opens the viewer in your browser. Each job you launch shows up in the viewer's open tabs, at
+the link the launcher prints. The [CLI reference](../reference/cli.mdx#viewer) has its options.
 
 ## Read results
 
@@ -149,7 +141,7 @@ load them with their type.
 
 Have the root workflow return one **report** entity that references every result you want to
 present. The launcher then gets the whole run from one result, and a
-[results overview](../concepts/visualization-and-custom-renderers.mdx#results-overviews) in the
+[results overview](../concepts/custom-renderers.mdx#results-overviews) in the
 viewer can read everything from it:
 
 ```python
@@ -171,95 +163,53 @@ async def evaluate(context: WorkflowContext, ...) -> Report:
 ```
 
 Observing inside the workflow is fine here: nothing computes from the report, and each array it
-references is still a step output in the graph. The launcher loads the report, then each array it
-references:
+references is still a step output in the graph. An async launcher loads the report, then each
+array it references:
 
 ```python
 report = await client.load(result.item(), as_type=Report)
 scores = await client.load(report.scores)  # references inside a loaded entity are bound
 ```
 
-Keep the client open while loading. Alternatively, pass an async `on_result(storage, result)`
-callback to `run_job` or `launch_cli`; it replaces the default result printing and runs while
-storage is open. Leaving the client's `async with` block waits for the jobs it started; leaving it
-with an exception cancels them.
+Keep the client open while loading.
 
-## Launch from the command line
+With `launch_cli`, load the result in an async `on_result` callback. The callback replaces the
+default result printing and runs while storage is open:
 
-`fxtr run` launches a workflow by its registered name:
+```python
+from fxtr.core.entities import FxtrEntityStorage
 
-```bash
-uv run fxtr run word_count.experiment --input prompts=@word_count_prompts --root word-count-v1
+
+async def print_scores(storage: FxtrEntityStorage, result: Array[Any]) -> None:
+    report = await storage.load(result.item(), as_type=Report)
+    scores = await storage.load(report.scores)
+    print(list(scores.items()))
+
+
+launch_cli(evaluate, inputs, anchor=__file__, on_result=print_scores)
 ```
 
-Inputs are JSON scalars, or `@NAME` for a snapshot of a
-[project array](importing-external-datasets.mdx#project-arrays). Anything richer needs a launcher script.
-
-## Resume a stopped job
-
-A job stops when it can't make further progress: a step raised, a step is in cache conflict, or
-the job was cancelled. Resume it with its ID, which the launcher prints:
-
-```bash
-uv run fxtr resume 3fa3df92-2edb-4088-9e1f-a99d28b7ec77
-```
-
-Resuming uses the job's stored inputs and your registered modules, records the current commit,
-reuses every result the job already has, and retries unfinished work, including steps that
-raised. From Python:
+To read the result of a job that finished earlier, attach to the job by its ID:
 
 ```python
 import uuid
 
 from fxtr.project.client import JobID
-from fxtr.project.running import wait_for_job
 
-handle = await client.resume(JobID(uuid.UUID("3fa3df92-2edb-4088-9e1f-a99d28b7ec77")))
-result = await wait_for_job(client, handle)
+handle = await client.job(JobID(uuid.UUID("3fa3df92-2edb-4088-9e1f-a99d28b7ec77")))
+result = await handle.result()  # raises JobNotFinishedError unless the job succeeded
 ```
 
-Add `--overwrite-cache-conflicts` (`overwrite_cache_conflicts=True` in Python) to rerun the
-steps in cache conflict and replace their old results (see
-[Resolving a job's conflicts](../concepts/managing-the-step-cache.mdx#resolving-a-jobs-conflicts)). A resume
-continues the same job, so it can't change what the job already did; to change the experiment,
-launch a new job, which reuses every unchanged step's result.
+To use results outside fxtr, write the loaded arrays to files of your own. `items()` yields each
+key with its value:
 
-Resume refuses a job that already succeeded, and a job another process is running. Once that
-process has been silent for `[tool.fxtr] stale_after` seconds (30 by default), fxtr treats the job
-as abandoned, and resume takes it over.
+```python
+import json
 
-## Inspect and cancel jobs
-
-| Command                              | Python                                                 | Purpose                                                              |
-| ------------------------------------ | ------------------------------------------------------ | -------------------------------------------------------------------- |
-| `fxtr jobs list`                     | `await client.list_jobs()`                             | Every job, newest first; `--limit N` (`limit=N`) gives the newest N. |
-| `fxtr jobs status JOB`               | `await handle.status()`                                | Where a job is, and why it stopped.                                  |
-| `fxtr jobs cancel JOB`               | `await handle.cancel()`                                | Ask the process running a job to stop it.                            |
-| `fxtr cache list`                    | `await client.list_cache_entries(prefix=...)`          | The cache's entries.                                                 |
-| `fxtr cache list --conflicts-in JOB` | `await client.list_cache_entries(conflicts_in=job_id)` | The entries a job is in cache conflict with.                         |
-
-In Python, `handle = await client.job(job_id)` attaches to an existing job without starting it.
-
-## Share a job with another project
-
-A finished job can be written to a file and imported into another copy of the project, for
-example a collaborator's, with its results, settled attempts, errors, and logs:
-
-```bash
-uv run fxtr jobs export 3fa3df92-2edb-4088-9e1f-a99d28b7ec77 results/qa-v1.car
-uv run fxtr jobs import results/qa-v1.car --adopt-cache   # in the other project
+with open("scores.jsonl", "w") as file:
+    for (model, task), score in scores.items():
+        file.write(json.dumps({"model": model, "task": task, "score": score}) + "\n")
 ```
 
-The record carries, for every result, the commit that produced it, and the importing project's
-repository must contain those commits, so share the code as well as the file. An imported job
-appears in the viewer and can be resumed like any other. By default its results stay out of the
-step cache; `--adopt-cache` puts them in, so new jobs in the importing project reuse them (see
-[Reusing another job's results](../concepts/managing-the-step-cache.mdx#reusing-another-jobs-results)).
-To refresh a job that was imported earlier from a later record of it, import with `--update`.
-If you also resumed the job here, `--update` refuses the record; `--replace` takes the record's
-version of the job, and removes your attempts that it lacks, while their results stay in the step
-cache.
-From Python, the client has `export_job(job_id, path)` and `import_job(path, update=..., replace=...)`.
-
-To share jobs through a hub or a registry instead of a file, see
-[Pushing and pulling jobs](pushing-and-pulling-jobs.mdx).
+For an array of structs, `records()` gives each row as one flat mapping of its keys and its
+fields. A value that references an entity is an ID, so load the entity to write its fields.

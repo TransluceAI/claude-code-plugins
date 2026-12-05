@@ -1,12 +1,13 @@
 ---
 title: "Renderers"
-description: "The renderer API: slots and registration, loading entities and invocations, step panels, links and detail views, panel state, the kit, and building the renderer package."
+description: "The renderer API, the component kit, and the renderer package's build."
 ---
 
 A project's renderers are React components, written in TypeScript in the project's renderer
 package, `views/`, and built into a view bundle that the viewer loads.
-[Visualization and custom renderers](../concepts/visualization-and-custom-renderers.mdx) explains
-how they fit into the viewer, with a small example, and
+[Custom renderers](../concepts/custom-renderers.mdx) explains
+how they fit into the viewer and defines the terms this page uses (slot, subject, view), with a
+small example, and
 [Designing views](../guides/designing-views.mdx) covers how a view should look and behave. This page
 is the reference for the API they use, `fxtr-view`, the contract with the viewer, and
 `fxtr-view-kit`, the building blocks, and for the package that builds them.
@@ -276,9 +277,10 @@ another step's output), name the location instead, with `to` (and `view`, for a 
 the `params` it is opened at: `<EntityLink id={id} to=".inputs.prompt" params={spawn.key} />`. A
 link takes one or the other; with neither, it opens the entity alone.
 
-### Params of an entity's views
+### Params of entity views
 
-An entity's view (an `EntityPanel` renderer) can read params too, declared the same way:
+An entity's view, which an `EntityPanel` renderer provides, can read params too, declared the same
+way:
 `declareView(EntityPanel, "my_project.Transcript", "my-project.Transcript", { params: ["selector"] })`.
 They are optional, since the viewer also opens the entity from links that bind none: the
 component's `params.selector` may be absent. The main use is a **selector**, a value telling the
@@ -374,8 +376,8 @@ From `fxtr-view-kit`:
 | `spawnKeyLabel(spawn)`                                                                                                 | a spawn's key as a label ([Step panels](#step-panels))                                                                                                                                                                                            |
 | `MessageList`, `excerpt`                                                                                               | chat turns, and text cut to a length                                                                                                                                                                                                              |
 
-The `fxtr-view-behaviors` package has views of [behaviors](../../../behaviors/references/index.mdx) conversation records, for a
-project that stores them.
+The `fxtr-view-behaviors` package has renderers for [behaviors](../../../behaviors/references/index.mdx) conversation records,
+for a project that stores them.
 
 ## The renderer package
 

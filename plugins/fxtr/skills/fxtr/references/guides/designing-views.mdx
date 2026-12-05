@@ -1,10 +1,11 @@
 ---
 title: "Designing views"
-description: "How a renderer's views should look and behave in the viewer: surfaces, type, color, charts, links, controls, and how to check them."
+description: "Make a project's views look and behave like the rest of the viewer."
 ---
 
-A project's renderers draw inside the experiment viewer, beside the viewer's own cards, tables,
-and panes. A view has two parts. Its frame (headings, text, tables, controls, links) is the
+A project's renderers draw their
+[views](../concepts/custom-renderers.mdx#renderers-slots-and-subjects) inside the experiment
+viewer, beside the viewer's own cards, tables, and panes. A view has two parts. Its frame (headings, text, tables, controls, links) is the
 viewer's: the same dense type, the same controls, and links and selection that behave like the
 viewer's own, so the view does not look out of place. Its charts are figures set in that frame,
 with a visual language of their own: their colors mean what their legends and labels say. This
@@ -23,9 +24,8 @@ that says only "A scored 40 and B scored 50" leaves them asking what the scores 
 they were computed. Answer that with the data itself: a good visualization shows the important
 facts in its marks, and links let the reader dig into the details behind each one
 ([Linking to detail views](../reference/renderers.mdx#linking-to-detail-views)). Leave out
-explanatory prose the data can show instead. The project's `EXPERIMENT.md`
-([Watch jobs in the viewer](running-and-viewing-jobs.mdx#watch-jobs-in-the-viewer)) is
-where the experiment itself is explained.
+explanatory prose the data can show instead. The project's `EXPERIMENT.md` is where the
+experiment itself is explained.
 
 ## Where a view appears
 
@@ -36,7 +36,7 @@ where the experiment itself is explained.
 | Hover card       | `EntityHoverPreview`                         | 360px wide, at most 300px tall, the full cid below it | 11px      | `--bg`           |
 | Inline link      | `EntityInlineLink`                           | one line inside a pill, cut off with an ellipsis      | 11px      | the pill         |
 
-A project's own renderer becomes the default view of its node's pane, so the same component may
+A project's own renderer provides the default view of its node's pane, so the same component may
 draw at full page width and in a narrow pane. Design for every width from about 320px
 to 1400px, and put the finding that matters most at the top left, where every surface shows it.
 Where you can, fit a pane's opening width of 600px without overflowing or scrolling sideways.
@@ -250,6 +250,12 @@ draws follows this guide: its own colors, fonts, tooltips, and fixed sizes do no
 * **Controls.** `Segmented` for two to five options, `Select` for more, labeled in lower case,
   on the section heading's line at its right (as in the example below) or in one row above the
   charts they control. No unstyled native controls.
+* **Collapsible content.** Draw a section a reader opens and closes as a `<details>` element
+  with a `<summary>`, styled like the view's other controls. Keep its content mounted while it is
+  closed. The viewer's search (Cmd+F in a pane) is the browser's own find. It searches only what
+  the page has drawn. It opens a closed `<details>` that holds a match. It cannot find content that
+  a closed section does not draw. If the view keeps a section's open state, update that state from
+  the `toggle` event, which fires when find opens the section.
 * **Kept state.** What a reader chose (a tab, an order, a pick, a filter) lives in the panel's
   storage, through `useStoredState`, so it survives the view remounting
   ([Panel state](../reference/renderers.mdx#panel-state)). Hover and focus stay in `useState`.

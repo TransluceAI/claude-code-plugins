@@ -23,6 +23,7 @@ The pages below are its documentation. Read the ones a task needs before writing
 | What each provider's dialect carries, adaptation losses and refusing them, structured output (`response_format`, strict tools, tool output schemas), refusals and other stops, codecs    | [Dialects and adaptation](references/guides/dialects-and-adaptation.mdx)                |
 | Rollout statuses and `max_turns`, failures, retries, streaming                                                                                                                           | [Rollout outcomes and retries](references/guides/rollout-outcomes.mdx)                  |
 | Messages and content, stored records, transcripts, conversations in the viewer, checkpoints                                                                                              | [Conversation records and checkpoints](references/guides/conversation-records.mdx)      |
+| Judge a record of your own type, such as a session read from logs, and write a line citation format for it                                                                               | [Judging your own types](references/guides/judging-your-own-types.mdx)                  |
 | Convert records for Docent                                                                                                                                                               | [Converting to Docent](references/guides/conversation-records.mdx#converting-to-docent) |
 | Start containers (one, or several that talk to each other) on the user's Docker daemon, on Modal, or on AWS (EC2), run code in them and move files, allow internet access, set lifetimes | [Running code in containers](references/guides/sandboxes.mdx)                           |
 | Choose a layer; imports, adapters (including Gemini and OpenRouter) and their options, model providers, sampling, reasoning and speed settings, requests and responses                   | [API overview](references/reference/api.mdx)                                            |
@@ -49,6 +50,18 @@ The pages below are its documentation. Read the ones a task needs before writing
     `TextEntity` inputs.
 * **Shape model experiments as the guide does**: one step per conversation; fxtr replicas for
   repeated samples; and separate steps for transcripts, judging, and aggregating judgments.
+* **Judge the type you have.** A judge reads any entity. When the evidence is a record of the
+  project's own, such as a session read from logs, define a type for it, and judge the entity
+  itself with a prompt-text function you write. Don't convert the record to an `AgentRun` or a
+  `Transcript` only to judge it. Use those types for conversations already in that form, such as
+  rollouts behaviors ran. Read
+  [Judging your own types](references/guides/judging-your-own-types.mdx) first.
+* **Cite lines of your own type with a line citation format of your own**, modeled on
+  `AGENT_RUN_LINE_CITATION_FORMAT` and named after the type, such as
+  `AGENT_SESSION_LINE_CITATION_FORMAT`. Keep its `B<n>L<n>` labels, so the viewer opens your
+  type's view at the cited lines.
+  [Judging your own types](references/guides/judging-your-own-types.mdx#a-line-citation-format-for-your-type)
+  shows how to write one.
 * **Judge with behaviors' `judge`**, from `behaviors.judging.judge`, which returns a `Judgment`.
   Write its output schema with a `behaviors.judging.schemas` function (`binary_schema`,
   `continuous_schema`, `categorical_schema`, `structured_schema`). Each starts with a
@@ -70,7 +83,8 @@ The pages below are its documentation. Read the ones a task needs before writing
   a discussion, a whole message in a field that points at one). See
   [Citations](references/reference/api.mdx#citations).
 * **Say where a new citation format's addresses open.** When you define a `CustomFormat` whose
-  addresses name places in an entity, give it `viewer_params`, so links that cite it open the
-  viewer at that place rather than at the whole entity, and register it in the
-  `fxtr.citation_formats` entry points. See the `custom_formats` entry in
+  addresses name places in an entity, give it `viewer_params`, so links that `fxtr jobs link`
+  makes open the viewer at that place rather than at the whole entity. Define a project's format
+  at the top level of a module that `[tool.fxtr] modules` lists. A library's format goes in the
+  `fxtr.citation_formats` entry points instead. See the `custom_formats` entry in
   [the API reference](references/reference/api.mdx).

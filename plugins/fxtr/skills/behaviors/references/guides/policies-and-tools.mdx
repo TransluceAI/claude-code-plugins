@@ -134,7 +134,7 @@ pilot_config = PilotSteeredUserSimulatorConfig(
   nothing to choose between.
 * `random_seed` seeds the choice among the shifted candidates, the same way for every session,
   each turn deriving its own generator from it; `None` leaves the choice unseeded. To vary the
-  choices across [replicas](../../../fxtr/references/concepts/arrays-and-parallel-computations.mdx#replicas), give
+  choices across [replicas](../../../fxtr/references/concepts/arrays-and-mapping.mdx#replicas), give
   each replica its own seed.
 * `pilot_sampling` is the pilot's `SamplingParams`: by default, up to 8,192 output tokens with a
   reasoning budget of 4,096.

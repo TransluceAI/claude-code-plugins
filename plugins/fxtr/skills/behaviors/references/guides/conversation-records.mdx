@@ -13,8 +13,10 @@ Messages are `SystemMessage`, `UserMessage`, `AssistantMessage`, and `ToolMessag
 tuple of typed content blocks. An assistant's content may include text, tool calls, reasoning,
 redacted reasoning, or summarized reasoning, so don't assume every block has `.text`. For the
 answer's text alone, keep the `ContentText` blocks of the turn's `AssistantMessage`s, and keep the
-structured rollout for later inspection. To give a whole conversation to a judge, flatten it into
-a `Transcript`, as the [judge step](language-models.mdx#a-judge-step) does.
+structured rollout for later inspection. To give a rollout that behaviors ran to a judge, flatten
+it into a `Transcript`, as the [judge step](language-models.mdx#a-judge-step) does.
+A record of your own type goes to a judge as it is
+([Judging your own types](judging-your-own-types.mdx)).
 
 ## Metadata
 
@@ -137,8 +139,8 @@ export default bundle;
 
 A new project's renderer package doesn't depend on it yet: add
 `"fxtr-view-behaviors": "link:./vendor/fxtr/packages/fxtr-view-behaviors"` to the dependencies in
-`views/package.json`, like the other fxtr packages, and `"shiki": "4.6.0"`, which it highlights
-code with. Then run `pnpm install` in `views/` (see
+`views/package.json`, like the other fxtr packages, `"shiki": "4.6.0"`, which it highlights
+code with, and `"temml": "0.14.0"`, which it draws LaTeX math with. Then run `pnpm install` in `views/` (see
 [The renderer package](../../../fxtr/references/reference/renderers.mdx#the-renderer-package)). The package also exports
 `ChatRolloutView`, for a rollout inside a view of your own, and `ComparedRollouts`.
 
@@ -146,8 +148,8 @@ A rollout's or a transcript's conversation view reads a `selector` param, `{ mes
 marks and scrolls to that message: the `n`th of the messages it draws, counting a transcript's
 messages in order, and a rollout's turn by turn, each turn's context messages and then its model's
 (not its initialization). A view of your own links to it with that selector, read from an entity
-that stores one (see [Params of an entity's
-views](../../../fxtr/references/reference/renderers.mdx#params-of-an-entitys-views)); `MessageSelector` and
+that stores one (see [Params of entity
+views](../../../fxtr/references/reference/renderers.mdx#params-of-entity-views)); `MessageSelector` and
 `isMessageSelector` are exported for it. This selector is provisional.
 
 ## Checkpointing sessions

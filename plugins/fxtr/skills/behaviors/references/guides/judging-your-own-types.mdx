@@ -1,0 +1,194 @@
+---
+title: "Judging your own types"
+description: "Judge a record of your own type as it is, without converting it to an AgentRun or a Transcript, and write a line citation format that lets the judge cite its lines."
+---
+
+behaviors has types for conversations: `Transcript`, `TranscriptGroup` and `AgentRun`. Use them
+when your record is a conversation in behaviors' form. Examples are a rollout that behaviors ran,
+or a run that you read from Docent.
+
+Most records are not in that form. A record often has facts that are not messages: times, token
+counts, structure, and links between its parts. A coding agent's session, for example, has
+conversations that a compaction split, subagents, and the tools it ran. Define a type of your own
+for such a record, and keep its facts in its fields.
+
+## Judge the entity itself
+
+Do not convert a record of your own type to an `AgentRun` only to judge it. A judge reads any
+entity. For each type that a judge reads, you write a function that writes an entity of the type
+as *prompt text*: the text the judge reads. behaviors' functions for its own types
+(`DEFAULT_ENTITY_TO_PROMPT_TEXT`) are examples of such functions. They are not the usual case.
+
+Pass the entity itself to `judge`, as the [judge step](language-models.mdx#a-judge-step)
+passes a `Transcript`, and add your type's function to the mapping:
+
+```python
+entity_to_prompt_text={**DEFAULT_ENTITY_TO_PROMPT_TEXT, AgentSession: agent_session_to_prompt_text}
+```
+
+The section below defines `AgentSession` and `agent_session_to_prompt_text`. When you pass a line
+citation format in `custom_formats`, its own `entity_to_prompt_text` writes the types it cites, so
+you need not add the function twice.
+
+The function receives the entity as it is stored. It does not load the entities that the
+entity's `BoundID` fields name. So keep the content that a judge reads inline, in the entity's
+own fields.
+
+## A line citation format for your type
+
+To let a judge cite lines of your type, write a *line citation format* for it: a
+`CustomFormat` that holds the prompt-text function, the text that explains its labels, and a
+check of one address. behaviors' own line citation format, `AGENT_RUN_LINE_CITATION_FORMAT`,
+cites lines of an `AgentRun` or a `Transcript` only, but it is the model for yours. Keep its
+ideas:
+
+* Each line has a label, under a label for its block, such as a message: `B12L4` is line `L4`
+  of block `B12`.
+* A citation can name a run of lines.
+* A citation has anchors: the first and last characters of the part a claim rests on, copied
+  from the lines. So the judge names the exact part, and a check can confirm it is there.
+* A citation that does not point to anything goes back to the judge, with a message that says
+  how to fix it.
+* The function that writes the labels and the check of an address read the same lines.
+
+Leave out what only agent runs need, such as transcript labels (`T0`), reasoning lines (`R0`),
+and the layout of tool calls. The format below cites lines of the messages in a coding agent's
+session. Its blocks are the session's messages, numbered from `B0` across all its conversations,
+and each block's header names its conversation.
+
+```python
+import re
+from dataclasses import dataclass
+
+from behaviors.judging.agent_run_evidence import line_citation_viewer_params
+from behaviors.judging.citations import check_citation_addresses
+from behaviors.judging.judge import CustomFormat
+from behaviors.types.json import JSONValue
+from fxtr.core.entities import Entity
+from fxtr.entity_defns.dataclass_entity import DataclassEntity
+
+
+@dataclass(frozen=True)
+class LoggedMessage:
+    role: str
+    text: str
+
+
+@dataclass(frozen=True)
+class LoggedConversation:
+    messages: tuple[LoggedMessage, ...]
+
+
+@dataclass(frozen=True)
+class AgentSession(DataclassEntity, fxtr_type="org.example.agents.AgentSession.v1"):
+    started_at: str
+    conversations: tuple[LoggedConversation, ...]
+
+
+def _blocks(session: AgentSession) -> list[tuple[int, LoggedMessage]]:
+    """Each message of the session with its conversation's number, in order. Block B<n> is the
+    n-th, numbered from 0 across all conversations."""
+    return [
+        (number, message)
+        for number, conversation in enumerate(session.conversations)
+        for message in conversation.messages
+    ]
+
+
+def agent_session_to_prompt_text(session: Entity) -> str:
+    """Write a session with a label on each message and each line.
+
+    B12L4 is line L4 of block B12, each numbered from 0. A block is one message.
+    """
+    # judge looks the function up by the entity's class, so it gets only an AgentSession.
+    assert isinstance(session, AgentSession)
+    parts = [f"Session started at {session.started_at}."]
+    for b, (conversation, message) in enumerate(_blocks(session)):
+        parts.append(f"<|B{b}; conversation {conversation}; role: {message.role}|>")
+        parts.extend(f"<|L{n}|>{line}" for n, line in enumerate(message.text.splitlines()))
+        parts.append(f"</|B{b}|>")
+    return "\n".join(parts)
+
+
+AGENT_SESSION_LINES_FORMAT_INSTRUCTIONS_TEXT = """\
+Each message of a session is a block, which starts with a label such as <|B12; ...|>. Each line
+of the message has a label such as <|L4|>. Labels are numbered from 0, and they are not part of
+what was said. Cite lines with anchors: the first and last characters of the part a claim rests
+on, copied exactly. For example, [session:B12L4 "start"…"end"] cites part of a line, and
+[session:B12L4-6 "start"…"end"] cites part of a run of lines.
+"""
+
+_LINE_ADDRESS = re.compile(r'B(\d+)L(\d+)(?:-(\d+))? "([^"]*)"(?:…"([^"]*)")?')
+
+
+def agent_session_line_address_problem(session: Entity, address: str) -> str | None:
+    """What is wrong with ``address`` as lines of ``session``, or None if nothing is."""
+    assert isinstance(session, AgentSession)
+    match = _LINE_ADDRESS.fullmatch(address)
+    if match is None:
+        return 'cite lines with anchors, such as B12L4 "start"…"end"'
+    block, first = int(match[1]), int(match[2])
+    last = first if match[3] is None else int(match[3])
+    start, end = match[4], match[4] if match[5] is None else match[5]
+    blocks = _blocks(session)
+    if block >= len(blocks):
+        return f"the session has {len(blocks)} block(s), numbered from B0"
+    lines = blocks[block][1].text.splitlines()
+    if not first <= last < len(lines):
+        return f"B{block} has {len(lines)} line(s), numbered from L0"
+    if start not in lines[first]:
+        return f'the start anchor "{start}" is not in L{first}: copy it from the line exactly'
+    if end not in lines[last]:
+        return f'the end anchor "{end}" is not in L{last}: copy it from the line exactly'
+    return None
+
+
+def agent_session_line_citation_validator(
+    entities: dict[str, Entity], output_field_value: JSONValue
+) -> str | None:
+    return check_citation_addresses(
+        entities, output_field_value, agent_session_line_address_problem
+    )
+
+
+AGENT_SESSION_LINE_CITATION_FORMAT = CustomFormat(
+    name="agent_session_line_citations",
+    value_schema={"type": "string"},
+    validator=agent_session_line_citation_validator,
+    entity_to_prompt_text={AgentSession: agent_session_to_prompt_text},
+    entity_instructions={AgentSession: AGENT_SESSION_LINES_FORMAT_INSTRUCTIONS_TEXT},
+    # B12L4 "start"…"end" opens the view at {"selector": {"message": 12, "lines": [4, 4], ...}}.
+    viewer_params=line_citation_viewer_params,
+    address_problem=agent_session_line_address_problem,
+)
+```
+
+Write a field of the judge's answer with `AGENT_SESSION_LINE_CITATION_FORMAT.schema(description=...)`,
+and pass the format to `judge` in `custom_formats`. The judge then cites lines as
+`[session:B12L4-6 "start"…"end"]`, and `judge` sends back a citation of lines that do not exist,
+or with anchors that are not in them. `AGENT_RUN_LINE_CITATION_FORMAT` checks anchors more
+strictly: each anchor must be in its line once, and have at least five characters.
+[Citations](../reference/api.mdx#citations) lists every field of a `CustomFormat`.
+
+## Open a citation at its lines
+
+Keep the labels in the shape `B<n>L<n>` so that the viewer can open your type's view at the cited
+lines. A citation chip in a judgment reads an address of that shape itself, and opens the cited
+entity with a `selector` param: `B12L4-6 "start"…"end"` opens it at
+`selector={"message": 12, "lines": [4, 6], "anchors": ["start", "end"]}`. Here `message` is the
+block's number. A chip opens an address of any other shape at the whole entity. The format's
+`viewer_params`, behaviors' `line_citation_viewer_params`, gives the same params to the links that
+`fxtr jobs link` makes. So declare the `selector` param in your type's view, then mark and scroll
+to those lines.
+
+## Where to define the format
+
+Define the format at the top level of a module that `[tool.fxtr] modules` lists. fxtr finds it
+there, and uses it for the types it cites: `fxtr entities show <cid> --as-prompt-text` prints a
+session as the judge read it, and `fxtr jobs link` checks a coding agent's citations of a session
+with the same `agent_session_line_address_problem`.
+
+## Other kinds of address
+
+When lines do not fit your type, give the format addresses of another kind, such as the events
+of a game (`E759`).
