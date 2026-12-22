@@ -2,10 +2,10 @@
   "skill": "first-experiment",
   "documentation": null,
   "packages": {
-    "fxtr": "0.4.0a0",
-    "behaviors": "0.0.1a10"
+    "fxtr": "0.5.0a0",
+    "behaviors": "0.1.0a0"
   },
-  "revision": "6f046f04458eb4e54c292b94e9ebc928efe51538",
+  "revision": "6db9bf3e49c2a6f22477e66e242539804ac3b1e8",
   "modified": false,
   "content_sha256": "689d0a3a0595fba35fc97edb3ba171d5c84d2645cdc99ea029e6da80933d71da"
 }

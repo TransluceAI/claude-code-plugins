@@ -68,6 +68,18 @@ outside the component, or memoized). Never call `useEntity` in a loop.
 </LoadEach>
 ```
 
+A view that shows a few rows of a large array loads only those: `useEntity(id, { rowKey })` loads
+the rows whose key has the value `rowKey` gives for each dim it names, as an array of the same
+type, each row with its full key. A dim that `rowKey` leaves out matches every value, so
+`{ conversation: 7 }` on an array over `conversation` and `judge` loads every judge's row for
+conversation 7. Naming a dim the array doesn't have, or giving a string for an `int` dim, is an
+error that names the dim. To find the rows, the viewer still reads through the whole array, so a
+larger array takes longer to search, but only the matching rows reach the browser.
+
+```tsx
+const votes = unwrap(useEntity(report.votes, { rowKey: { conversation } }));
+```
+
 An `InvocationPanel` is handed every invocation the viewer's selection picks out (its
 `invocations` prop, each with its key in the run and its output array;
 [Step panels](#step-panels) says what each holds). It must be useful as soon as it is opened,
@@ -78,7 +90,13 @@ workflow's panel is always given its one invocation.
 
 `useInvocation(spawn.ref)` loads an invocation's record, which has the function's `name`, its
 `state` and `error`, its `inputs` by argument name, and its `output`, each an array entity's ID to
-load in turn (`output` is null until there is one). The kit's `invocationInput(invocation, name)`
+load in turn (`output` is null until there is one). A workflow's record also lists the runs its
+body made (`children`: each run's node name, the function it calls, and the dims of its keys),
+but not the invocations of each run, since a run can make hundreds of thousands.
+`useRunInvocations(invocation.ref, nodeName, { key })` loads those: the run's invocations whose key
+has the value `key` gives for each dim it names, in key order, each with its `ref` and `output`.
+Without `key` it loads every invocation of the run, so pass a key for a large run. A run the
+workflow hasn't made, because it hasn't reached it yet or skipped it, has no invocations. The kit's `invocationInput(invocation, name)`
 reads a named input, and `InvocationOutcome` shows a run that has no output yet. Where the view of
 several invocations is just the view of each in turn, the kit's `eachInvocation(View)` shows a
 collapsible section per invocation, each loading its own record when opened and passing it to
@@ -305,8 +323,8 @@ ignore a value it can't use.
 A view of the whole run (a chart across several steps) is a view of the root workflow. A detail
 that several views link to and that belongs to no one step can be a **page**:
 `declarePage(name, { params })` declares it and `page(decl, Component)` registers it. A page's
-component is handed the run (`run`, the root workflow's invocation), its `params`, and `storage`
-(`PagePanelProps`). A page opens only from links to it.
+component is handed the run (`run`, the root workflow's invocation, with its `output` once it has
+one), its `params`, and `storage` (`PagePanelProps`). A page opens only from links to it.
 
 ## Panel state
 
@@ -343,15 +361,15 @@ every use against them.
 
 From `fxtr-view`:
 
-| Name                                                             | What it is                                                                                                                          |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `renderer`, the slots, `ViewBundle`                              | registration ([above](#registering-renderers))                                                                                      |
-| `useEntity`, `unwrap`, `useInvocation`, `idKey`                  | loading an entity or an invocation record, and an ID's key                                                                          |
-| `isArrayData`, `scalarEntityId`, `scalarValue`, `rowsOf`         | reading an array entity: a step's output ([Step panels](#step-panels))                                                              |
-| `EntityLink({ id, at })`, `EntityLink({ id, to, view, params })` | the viewer's link to an entity: a chip that opens it, with a hover preview ([Links](#links))                                        |
-| `useEntityLinks()`                                               | `{ open(id), isOpen(id) }`: open an entity from a mark, and whether a pane shows it                                                 |
-| `declareView`, `ViewProps`, `useLink`                            | declaring a view other views link to, its component's props, and a link to it ([Linking to detail views](#linking-to-detail-views)) |
-| `declarePage`, `page`, `PagePanelProps`                          | a page: a view of the run reached only by links                                                                                     |
+| Name                                                                 | What it is                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `renderer`, the slots, `ViewBundle`                                  | registration ([above](#registering-renderers))                                                                                                                                                                                                    |
+| `useEntity`, `unwrap`, `useInvocation`, `useRunInvocations`, `idKey` | loading an entity (or some rows of an array), an invocation record, or a run's invocations, and an ID's key                                                                                                                                       |
+| `isArrayData`, `scalarEntityId`, `scalarValue`, `rowsOf`             | reading an array entity: a step's output ([Step panels](#step-panels))                                                                                                                                                                            |
+| `EntityLink({ id, at })`, `EntityLink({ id, to, view, params })`     | the viewer's link to an entity: a chip that opens it, with a hover preview ([Links](#links))                                                                                                                                                      |
+| `useEntityLinks()`                                                   | `{ open(id), isOpen(id) }`: open an entity from a mark, and whether a pane shows it. `open(id, params, { fullHeight: true })` gives a long pane, such as a whole conversation, the full height: the viewer opens the pane in a column of its own. |
+| `declareView`, `ViewProps`, `useLink`                                | declaring a view other views link to, its component's props, and a link to it ([Linking to detail views](#linking-to-detail-views))                                                                                                               |
+| `declarePage`, `page`, `PagePanelProps`                              | a page: a view of the run reached only by links                                                                                                                                                                                                   |
 
 From `fxtr-view-kit`:
 

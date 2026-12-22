@@ -23,7 +23,7 @@ The pages below are its documentation. Read the ones a task needs before writing
 | What each provider's dialect carries, adaptation losses and refusing them, structured output (`response_format`, strict tools, tool output schemas), refusals and other stops, codecs    | [Dialects and adaptation](references/guides/dialects-and-adaptation.mdx)                |
 | Rollout statuses and `max_turns`, failures, retries, streaming                                                                                                                           | [Rollout outcomes and retries](references/guides/rollout-outcomes.mdx)                  |
 | Messages and content, stored records, transcripts, conversations in the viewer, checkpoints                                                                                              | [Conversation records and checkpoints](references/guides/conversation-records.mdx)      |
-| Judge a record of your own type, such as a session read from logs, and write a line citation format for it                                                                               | [Judging your own types](references/guides/judging-your-own-types.mdx)                  |
+| Judges, agentic judges, and everything related to judging                                                                                                                                | [Judging](references/guides/judging.mdx)                                                |
 | Convert records for Docent                                                                                                                                                               | [Converting to Docent](references/guides/conversation-records.mdx#converting-to-docent) |
 | Start containers (one, or several that talk to each other) on the user's Docker daemon, on Modal, or on AWS (EC2), run code in them and move files, allow internet access, set lifetimes | [Running code in containers](references/guides/sandboxes.mdx)                           |
 | Choose a layer; imports, adapters (including Gemini and OpenRouter) and their options, model providers, sampling, reasoning and speed settings, requests and responses                   | [API overview](references/reference/api.mdx)                                            |
@@ -50,24 +50,48 @@ The pages below are its documentation. Read the ones a task needs before writing
     `TextEntity` inputs.
 * **Shape model experiments as the guide does**: one step per conversation; fxtr replicas for
   repeated samples; and separate steps for transcripts, judging, and aggregating judgments.
-* **Judge the type you have.** A judge reads any entity. When the evidence is a record of the
-  project's own, such as a session read from logs, define a type for it, and judge the entity
-  itself with a prompt-text function you write. Don't convert the record to an `AgentRun` or a
-  `Transcript` only to judge it. Use those types for conversations already in that form, such as
-  rollouts behaviors ran. Read
-  [Judging your own types](references/guides/judging-your-own-types.mdx) first.
+* **Judge the type you have.** A judge is capable of reading any entity. Oftentimes, projects come
+  with their own data structure for objects. You should define a type that resembles the data structure of the objects in the project, and write `entity_to_prompt_text` functions for each object that you want to pass to the judge. The `entity_to_prompt_text` allows the judge to read the object rendered as text.
+  * A common failure mode is to default to converting the record to an `AgentRun` or a
+    `Transcript` just for the judge. You can continue to use `AgentRun` or `Transcript` for data that is already in that type, but in most cases you want to follow the data structure of the objects in the project.
+  * Oftentimes, projects can have their own data structure for objects that are incredibly similar to `AgentRun` or `Transcript`. In those cases, you want to define a type that would maintain the data structure defined by the project (do not convert to `AgentRun` or `Transcript`!), but in that type you define, you are encouraged to reuse behaviors' content blocks (`ContentText`, `ContentReasoning`, `ContentToolUse`) if they happen to be equal to, or a superset of, the structure of the content block in the project. This is a general rule! You should re-use structures found in the behaviors' library if they are equal to, or a superset of, the structure you need.
+    [Judging](references/guides/judging.mdx#custom-types-are-encouraged) first.
 * **Cite lines of your own type with a line citation format of your own**, modeled on
   `AGENT_RUN_LINE_CITATION_FORMAT` and named after the type, such as
   `AGENT_SESSION_LINE_CITATION_FORMAT`. Keep its `B<n>L<n>` labels, so the viewer opens your
   type's view at the cited lines.
-  [Judging your own types](references/guides/judging-your-own-types.mdx#a-line-citation-format-for-your-type)
+  [Judging](references/guides/judging.mdx#a-line-citation-format-for-your-type)
   shows how to write one.
+* **All entities can benefit from citations, not just Transcripts or AgentRuns.** behaviors ships with functions to write tags
+  for `AgentRun` and `Transcript`, but you can (and are encouraged to) write your own `entity_to_prompt_text` functions
+  that add tags to your entities so that you can benefit from citations.
+  This is especially important if you are using `agentic_judge`. `agentic_judge` reads a long entity in parts, with the tools `outline`, `read` and `search`.
+  The tools find the parts by the block tags in the entity's prompt text.
+  Some advice on functions that write tags:
+  * Put each tag on a line of its own. Open a block with `<|B3|>`, or with details after the
+    label, such as `<|B3; role: user|>`. Close the block with `</|B3|>`.
+  * Number the blocks from 0, in order.
+  * Start each line of a block with a line label, such as `<|L4|>`, numbered from 0 in each
+    block. Then the judge can cite the line as `B3L4`.
+  * Text with no block tags, such as a `TextEntity`'s, still works. The judge reads it by line
+    number, but `outline` has no blocks to list, so a long text is harder to cover.
+  * If you're not sure you can also refer to the `entity_to_prompt_text` functions we have shipped by default in behaviors.
 * **Judge with behaviors' `judge`**, from `behaviors.judging.judge`, which returns a `Judgment`.
   Write its output schema with a `behaviors.judging.schemas` function (`binary_schema`,
   `continuous_schema`, `categorical_schema`, `structured_schema`). Each starts with a
   `discussion`, so the judge explains before it decides. For the instructions, start from
   `DEFAULT_SYSTEM_INSTRUCTIONS_ENTITY`, from `behaviors.judging.defaults`. `judge` needs
   `jsonschema`, which a project adds itself: `uv add "behaviors[models]" jsonschema`.
+* **Judge a long entity with `agentic_judge`.** Use `judge` when the whole prompt fits in the
+  model's context window. Use `agentic_judge`, from `behaviors.judging.agentic_judge`, when an
+  entity is longer than the window. Read
+  [Judging](references/guides/judging.mdx#judging-a-long-entity) first.
+  * With agentic_judge, you can choose what is seen directly by the judge, and what is seen through tools by controlling
+    what is included and ommitted in the agentic_judge template. If you omit an entity from the template, the agentic_judge
+    will understand that you want that entity to be read with tools. Generally speaking, you should still keep the agentic_judge instructions,
+    rubric, and other short entities inside the template.
+  * Pass `context_window` for the model. If you're not sure what the context_window is, do a web search or ask the user.
+  * Use the default tools unless the task requires special tools.
 * **Point at evidence with a citation, not a number.** When a judge's answer has to name a place
   in an entity (the message where a behavior first appears, the line a score rests on), make that
   field a citation field, written by a `CustomFormat`'s `schema` method, and ask for exactly one
@@ -81,7 +105,7 @@ The pages below are its documentation. Read the ones a task needs before writing
   not be checked the same way: each way is a `CustomFormat` with a name of its own, which writes
   its field with `schema(description=...)` and is passed to `judge` in `custom_formats` (lines in
   a discussion, a whole message in a field that points at one). See
-  [Citations](references/reference/api.mdx#citations).
+  [Citations](references/guides/judging.mdx#citations).
 * **Say where a new citation format's addresses open.** When you define a `CustomFormat` whose
   addresses name places in an entity, give it `viewer_params`, so links that `fxtr jobs link`
   makes open the viewer at that place rather than at the whole entity. Define a project's format
