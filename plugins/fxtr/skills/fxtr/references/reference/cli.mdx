@@ -3,8 +3,8 @@ title: "CLI reference"
 description: "Every fxtr command, with its options."
 ---
 
-Run `fxtr` from inside a project with `uv run fxtr ...`. Every command works on the project
-containing the working directory; `--project PATH` names another. `uv run fxtr COMMAND --help`
+Run `uv run fxtr ...` in your environment. Commands that need a project use the one containing
+the working directory. Use `--project PATH` to name another. `uv run fxtr COMMAND --help`
 describes each command's options.
 
 | Global option     | Effect                              |
@@ -12,6 +12,28 @@ describes each command's options.
 | `--project PATH`  | A path inside the project to use.   |
 | `-q`, `--quiet`   | Show only warnings from the runner. |
 | `-v`, `--verbose` | Show the runner's debug output.     |
+
+## Release notes
+
+<ResponseField name="fxtr changelog [--package fxtr|behaviors] [--since VERSION]">
+  Print the installed package's full Markdown changelog. The default package is fxtr.
+  `--since` selects releases strictly newer than `VERSION` through the installed version,
+  using PEP 440 ordering, including prereleases. An empty range prints nothing.
+  The command works offline without a project, database, or source checkout.
+
+  ```bash
+  uv run fxtr changelog
+  uv run fxtr changelog --since 0.4.0a0
+  uv run fxtr changelog --package behaviors
+  uv run fxtr changelog --package behaviors --since 0.0.1a10
+  ```
+
+  For `--since`, use the package's version in `uv.lock` **before** the upgrade.
+  If the installation lacks this command or the packaged notes, see the public
+  [fxtr changelog](https://github.com/TransluceAI/fxtr/blob/main/fxtr/CHANGELOG.md) or
+  [behaviors changelog](https://github.com/TransluceAI/fxtr/blob/main/behaviors/CHANGELOG.md).
+  Skip releases newer than the version you installed.
+</ResponseField>
 
 ## Projects
 
@@ -99,8 +121,7 @@ job](../guides/asking-an-agent-about-a-job.mdx) shows them in use.
 
 <ResponseField name="fxtr jobs link JOB PANELS">
   A viewer URL that opens panels of the job, to cite with. `PANELS` is a JSON object, or a list
-  of them that open side by side. [The viewer
-  URL](../guides/asking-an-agent-about-a-job.mdx#the-viewer-url) describes what a panel shows.
+  of them that open side by side. `fxtr jobs link --help` describes each kind of panel.
   Each panel is checked against the job. A panel's `address_in_entity` is checked too, in the one
   entity the panel shows: an entity by its `cid`, or the entity that a step's `field_path` holds a
   reference to. The entity's citation format checks it and places it: `citation_format` names
@@ -142,9 +163,8 @@ job](../guides/asking-an-agent-about-a-job.mdx) shows them in use.
   the record and removes the copy's job attempts that the record lacks (their results stay in the
   step cache). The step cache is left alone unless `--adopt-cache`
   is given, which makes the cache offer the job's results as `fxtr cache adopt` does; with it,
-  `--overwrite-cache-conflicts` replaces entries that hold a different request's result. A
-  record file can come from anyone, so an import refuses one over 512 MiB, or one that
-  decompresses to more than 512 MiB: the sizes a hub accepts of a push.
+  `--overwrite-cache-conflicts` replaces entries that hold a different request's result. An
+  import holds the whole record in memory while it reads it.
 </ResponseField>
 
 ## Cache
@@ -184,8 +204,10 @@ job](../guides/asking-an-agent-about-a-job.mdx) shows them in use.
 
 <ResponseField name="fxtr views vendor">
   Copy the fxtr TypeScript packages the project's renderers build against into
-  `views/vendor/fxtr/`, replacing any earlier copy. Run it after upgrading fxtr, then
-  `pnpm install` in `views/`. Commit the copy with the project.
+  `views/vendor/fxtr/`, replacing any earlier copy. When the previous copy identifies an older
+  fxtr version, the command prints the intervening release notes. See
+  [Refreshing the renderer package](renderers.mdx#refreshing-the-renderer-package)
+  for migration and rebuild steps.
 </ResponseField>
 
 <ResponseField name="fxtr views build">

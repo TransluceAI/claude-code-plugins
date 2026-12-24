@@ -208,7 +208,7 @@ For repeated samples of each conversation, add `replicas={"sample": range(n)}` t
 
 behaviors' `judge` asks a model to assess evidence against a rubric. It checks the model's answer
 against an output schema, and sends a rejected answer back with what was wrong. It returns a
-`Judgment`, an entity the viewer can show. See [Judging](../reference/api.mdx#judging) for
+`Judgment`, an entity the viewer can show. See [Judging](judging.mdx#judge-with-judge) for
 all of its arguments.
 
 A judge reads any entity, as text that a function you give it writes
@@ -273,10 +273,8 @@ async def grade_answer(
             await api.aclose()
 ```
 
-To judge a record of your own type, such as a session that your project reads from logs, do
-not convert it to a `Transcript`. Pass the entity itself, with a function that writes it.
-[Judging your own types](judging-your-own-types.mdx) shows such a function, and a
-line citation format that lets the judge cite lines of your type.
+To judge a record of your own type, pass the entity itself, as
+[Custom types are encouraged](judging.mdx#custom-types-are-encouraged) shows.
 
 The judge's settings are step inputs, as the conversation's are:
 
@@ -315,9 +313,9 @@ judgments = context.run_step(
 ```
 
 The launcher stores the judge's text inputs. `DEFAULT_SYSTEM_INSTRUCTIONS_ENTITY` is behaviors'
-default judge instructions. The functions in `behaviors.judging.schemas` (`binary_schema`,
-`continuous_schema`, `categorical_schema`, and `structured_schema`) write common output schemas.
-Each schema starts with a `discussion` field, so the judge explains before it decides:
+default judge instructions. `continuous_schema` writes the output schema; the
+[`output_schema` argument](judging.mdx#judge-with-judge) lists the other schema
+functions:
 
 ```python
 import json
@@ -345,38 +343,13 @@ inputs |= {
 }
 ```
 
-`judge` follows the [return or raise](../../../fxtr/references/concepts/workflows-and-steps.mdx#failures-return-or-raise)
-rule:
-
-* It returns a `Judgment` whose `output` is `None` when every attempt would end the same way. That
-  is when the model gave no accepted answer in `max_answers` tries, or when the request is too
-  long for the model's context. The step returns it, so the result is cached.
-* It raises `ModelCallFailedError` when a model call fails for any other reason, such as a rate
-  limit that outlasts its retries, an outage, or a wrong API key. The step raises too, so resuming
-  the job calls the judge again.
-
 The transcript step flattens every conversation, including one that didn't complete, so the judge
 grades it as far as it went. To grade only completed conversations, check `rollout.status` first (see
 [Check a rollout's status before scoring it](#rollouts-settings-and-testing)).
 
-### Reasoning in the transcript
-
-A judge reads all the reasoning a transcript holds, and can cite it line by line
-([Citations](../reference/api.mdx#citations)). Neither `judge` nor the citation format has a
-setting that hides reasoning. You decide what reasoning a transcript holds when you make it:
-
-* **A conversation your experiment runs.** Set `SamplingParams.reasoning` for the conversation's
-  model. `ReasoningParams(enabled=False)` turns reasoning off. `ReasoningParams(summary=False)`
-  keeps reasoning on and asks the provider for no summary. An open model returns its own
-  reasoning whenever it reasons, and has no setting that hides it.
-* **A transcript you import.** Put each reasoning text in a `ContentReasoning` block inside the
-  `AssistantMessage` it came before, such as
-  `ContentReasoning(reasoning="...", summary=None)` for the model's own reasoning. If your source
-  keeps reasoning in a separate log, merge it into the messages yourself. Leave the blocks out to
-  keep reasoning from the judge.
-
-To store a conversation's reasoning and still judge it without the reasoning, write a step that
-returns a copy of the transcript with no `ContentReasoning` blocks, and judge the copy.
+By default, a judge is able to read the model's reasoning in the transcript. This sometimes causes unintentional issues if you work
+with models or model providers that are more aggressive with blocking requests that contain reasoning traces.
+To prevent the judge from seeing the model's reasoning, see [Reasoning in the transcript](judging.mdx#reasoning-in-the-transcript).
 
 ## Summarize the verdicts
 

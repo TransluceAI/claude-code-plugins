@@ -2,10 +2,10 @@
   "skill": "fxtr",
   "documentation": "https://docs.transluce.ai/fxtr",
   "packages": {
-    "fxtr": "0.4.0a0",
-    "behaviors": "0.0.1a10"
+    "fxtr": "0.5.0a0",
+    "behaviors": "0.1.0a0"
   },
-  "revision": "6f046f04458eb4e54c292b94e9ebc928efe51538",
+  "revision": "2e53d218b4e9f6b2e27dc07b30ea52acd17b74f8",
   "modified": false,
-  "content_sha256": "ac85ae8a6e9579078d4f8d761a13d9518b08b62abe07c9ccaa5e6b5de0562b13"
+  "content_sha256": "710b61e8f8f61704a3f1456c2a7d2ad5a79a8b8ed01b6f6b3761af6a6cac6ad1"
 }

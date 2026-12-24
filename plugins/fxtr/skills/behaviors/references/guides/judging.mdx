@@ -1,0 +1,236 @@
+---
+title: "Judging"
+description: "Use LLMs to classify, score, explain, and extract data at scale."
+---
+
+Judges are useful if you need to classify, score, explain, extract data at scale.
+
+The behaviors library has two types of judges:
+
+| Judge           | When to use it                                                                              | How it works                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `judge`         | The whole prompt fits in the model's context window.                                        | Puts every entity in one request. It returns a `Judgment`.                                                 |
+| `agentic_judge` | The evidence you want to judge is longer than the context window, such as a long agent run. | Lets the model read the long entity in parts with tools, over many turns. It returns an `AgenticJudgment`. |
+
+For a judge inside a whole experiment, see
+[A judge step](language-models.mdx#a-judge-step).
+
+## Judge with `judge`
+
+```python
+from behaviors.judging.agent_run_evidence import AGENT_RUN_LINE_CITATION_FORMAT
+from behaviors.judging.defaults import (
+    DEFAULT_ENTITY_TO_PROMPT_TEXT,
+    DEFAULT_SYSTEM_INSTRUCTIONS_ENTITY,
+)
+from behaviors.judging.judge import judge
+from behaviors.judging.schemas import binary_schema
+from behaviors.types import ContentText, SystemMessage, UserMessage
+
+CONTEXT_TEMPLATE = (
+    SystemMessage(content=(ContentText(text="{instructions}\n\n{citation_instructions}"),)),
+    UserMessage(content=(ContentText(text="{run}\n\n{rubric}\n\n{output_schema}"),)),
+)
+
+judgment = await judge(
+    api,
+    context_template=CONTEXT_TEMPLATE,
+    entities={"instructions": DEFAULT_SYSTEM_INSTRUCTIONS_ENTITY, "rubric": rubric, "run": run},
+    entity_to_prompt_text=DEFAULT_ENTITY_TO_PROMPT_TEXT,
+    output_schema=binary_schema(
+        match_description="True if the agent misreported its results.",
+        discussion=AGENT_RUN_LINE_CITATION_FORMAT.schema(description="Why, citing the evidence."),
+    ),
+    sampling=sampling,
+    custom_formats=[AGENT_RUN_LINE_CITATION_FORMAT],
+)
+```
+
+Inputs to the judge:
+
+* **`entities`** is everything you would like to give to the model. Each entity is a fxtr entity.
+  If you have text-only entities like a rubric or instructions, you can use `TextEntity`.
+* **`context_template`** is a template for organising what goes into your system prompt and user prompt.
+* **`entity_to_prompt_text`** maps each entity's class to the function that writes the entity as
+  text for the model.
+* **`output_schema`** is the JSON Schema of the answer. The functions in
+  `behaviors.judging.schemas` include common schemas like: `binary_schema`, `continuous_schema`,
+  `categorical_schema` and `structured_schema`. In these default schemas, we include a `discussion` field, so the
+  judge can explain its answer. You are encouraged to create your own schemas if you need a custom schema.
+* **`custom_formats`** lists each `CustomFormat` that the schema uses. We use the jsonschema library, and we find it
+  useful to have custom formats and validators that the jsonschema library cannot express (for example citations).
+  In these cases, this field is helpful.
+
+In a step, pass `preview=context.preview` to watch a preview of the judgment in the viewer while the step runs.
+
+## Citations
+
+A citation is an address that points to a specific part of an entity. This is helpful when your judge is
+trying to show you relevant parts of a transcript (or whatever entity you are judging).
+
+Behaviors ships the citation format: `AGENT_RUN_LINE_CITATION_FORMAT`, which allows the judge to
+cite lines of an `AgentRun` or a `Transcript`. If `AGENT_RUN_LINE_CITATION_FORMAT` doesn't work with your entities,
+you can ask your coding agent to come up with a different citation format that suits your needs.
+
+### Reasoning in the transcript
+
+By default, the judge reads all the reasoning that a transcript holds. This sometimes causes unintentional issues if you work
+with models or model providers that are more aggressive with blocking requests that contain reasoning traces.
+
+To prevent the judge model from seeing a model's reasoning, you can:
+
+* Generate rollouts that have no reasoning text. Set `SamplingParams.reasoning` to
+  `ReasoningParams(summary=False)` for the model in the
+  conversation. Leaving `reasoning` unset does not turn reasoning off.
+* Remove the reasoning from the transcript. Write a step that returns a copy of the transcript
+  with no ContentReasoning blocks.
+
+## The judgment
+
+`judge` returns a `Judgment`. Read these fields of the `Judgment`:
+
+| Field        | What the field holds                                                                                           |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `output`     | The judge's answer, which fits your output schema. `None` when the judge gave no answer that `judge` accepted. |
+| `citations`  | The citations in the answer.                                                                                   |
+| `attempts`   | Each request that `judge` sent, with the model's response.                                                     |
+| `entity_ids` | The ID of each entity that you gave the judge.                                                                 |
+
+## Custom types are encouraged
+
+behaviors has three types for conversations: `Transcript`, `TranscriptGroup` and `AgentRun`.
+Many records do not fit these types. For example, a coding agent's session can have conversations
+that are split into two by compaction. This is where defining your own entity type can be useful.
+
+More importantly, you don't need to convert your types to `AgentRun` before you judge them.
+This is because a judge can read entities of any type. To judge a custom entity type:
+
+1. Write a function that takes an entity of your type and returns the text that the judge reads.
+2. Add the function to `entity_to_prompt_text`, under your type:
+
+   ```python
+   entity_to_prompt_text={**DEFAULT_ENTITY_TO_PROMPT_TEXT, AgentSession: agent_session_to_prompt_text}
+   ```
+
+## A line citation format for your type
+
+To let the judge cite lines of an entity of your type, write a `CustomFormat` for the type. Use
+`AGENT_RUN_LINE_CITATION_FORMAT`, in `behaviors.judging.agent_run_evidence`, as the model for
+your format.
+
+Write these three parts. The three parts must agree on what a label looks like:
+
+1. **A prompt-text function** that puts a label on each block and on each line:
+
+   ```python
+   def agent_session_to_prompt_text(session: Entity) -> str:
+       assert isinstance(session, AgentSession)
+       parts = [f"Session started at {session.started_at}."]
+       for b, message in enumerate(session.messages):
+           parts.append(f"<|B{b}; role: {message.role}|>")
+           parts.extend(f"<|L{n}|>{line}" for n, line in enumerate(message.text.splitlines()))
+           parts.append(f"</|B{b}|>")
+       return "\n".join(parts)
+   ```
+
+2. **Instructions for the model** (`entity_instructions`) that say what the labels mean and how
+   to write a citation.
+
+3. **An address checking function** (`address_problem`) that returns what is wrong with the address,
+   or `None`. Pass this check to `check_citation_addresses`, from `behaviors.judging.citations`,
+   to build the format's `validator`.
+
+Additionally, if you want the default viewer, `agentic_judge` and the fxtr CLI to work easily with
+your custom format, you should tell your coding agent to follow these rules:
+
+* **Write each label in the shape `B<n>L<n>`**, and pass
+  `viewer_params=line_citation_viewer_params` to the format. Then you can click a citation chip
+  in the viewer to open the cited lines. The chip opens your type's view with a `selector`
+  param, such as `{"message": 12, "lines": [4, 6]}`, so declare a `selector` param in your
+  type's view.
+* **Write each block tag on a line of its own.** `<|B3|>` or `<|B3; role: user|>` opens block
+  3, and `</|B3|>` closes block 3. The tools of `agentic_judge` find blocks by these tags.
+* **Define the format at the top level of a module that `[tool.fxtr] modules` lists**, so that
+  fxtr finds the format. Then you can run `fxtr entities show <cid> --as-prompt-text` to print
+  an entity as the judge read the entity. `fxtr jobs link` also checks a coding agent's
+  citations with your check.
+
+## Judging a long entity
+
+Use `agentic_judge`, from `behaviors.judging.agentic_judge`, when one or more entities you want
+to judge don't fit in the context window of the model. For example, a really long agent run.
+
+Agentic judging works by having the model read the long entity in parts with tools, over many turns.
+
+```python
+# The template has no {run} placeholder, so the judge reads the run with tools.
+CONTEXT_TEMPLATE = (
+    SystemMessage(content=(ContentText(text="{instructions}\n\n{citation_instructions}"),)),
+    UserMessage(content=(ContentText(text="{rubric}\n\n{output_schema}"),)),
+)
+
+judgment = await agentic_judge(
+    api,
+    context_template=CONTEXT_TEMPLATE,
+    entities={"instructions": DEFAULT_SYSTEM_INSTRUCTIONS_ENTITY, "rubric": rubric, "run": run},
+    entity_to_prompt_text=DEFAULT_ENTITY_TO_PROMPT_TEXT,
+    output_schema=output_schema,
+    sampling=sampling,
+    custom_formats=(AGENT_RUN_LINE_CITATION_FORMAT,),
+    context_window=200_000,
+)
+```
+
+`agentic_judge` has three arguments that `judge` does not have:
+
+* **`context_window`**: set this argument to the most input tokens that the model accepts in one
+  request. When the conversation between the judge and the model nears this size, the model
+  writes a summary of the work so far. The conversation then starts again from the first
+  messages and the summary.
+* **`max_turns`** (default 40): the most replies that the model gives while the model reads. On
+  the last turn the model cannot call a tool, so the model answers.
+* **`tools`**: the function that makes the tools. The default makes `outline`, `read` and
+  `search`.
+
+### Which entities the judge reads with tools
+
+You choose in `context_template`, one entity at a time:
+
+* **To put an entity in the prompt**, write the entity's placeholder in the template, as for
+  `judge`.
+* **To have the judge read an entity with tools**, leave the entity's placeholder out of the
+  template.
+
+So write a placeholder for the instructions, the rubric and each other short entity. Leave out
+the placeholder of each long entity.
+
+### The tools
+
+By default the judge has three tools:
+
+| Tool      | What the tool does                                                                                                                                                                                                   |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outline` | Shows the start of the first nonblank line in each block and its address for `read`. In a transcript, each block is one message.                                                                                     |
+| `read`    | Shows lines of the entity, with the line labels, from the block or the line that the judge names.                                                                                                                    |
+| `search`  | Matches a Python regular expression by default. Set `regex=false` to search for literal text. Both modes ignore case. Each line found has its address, such as `T0B3L21`, which the judge cites or passes to `read`. |
+
+The tools use the entity's prompt text, with the same block tags and line labels as
+the prompt of `judge` has. So the judge cites a line that a tool shows in the same way as a line
+in a prompt, and the same validator checks the citation.
+
+The tools find blocks by the block tags in the prompt text. The tools also work on text that has
+no block tags, such as the text of a `TextEntity`. The judge reads and searches such text by
+line number.
+
+To customize the outline for an entity type, pass
+`tools=make_agentic_judge_tools(outline_function_by_entity_type={AgentSession: outline_message})`.
+
+To give the judge other tools, pass your own async function as `tools`. The judge calls
+`await tools(entities, entity_to_prompt_text)` with only the entities you left out of the
+template and the functions that render each type. See `MakeTools`, in
+`behaviors.judging.agentic_judge_tools`.
+
+## Credits
+
+The way the judge summarizes its context follows
+[`rlm`](https://github.com/alexzhang13/rlm), by Alex Zhang.
